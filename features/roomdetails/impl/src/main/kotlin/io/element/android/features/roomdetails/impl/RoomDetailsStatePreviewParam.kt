@@ -133,6 +133,7 @@ fun aRoomDetailsState(
     roomName = roomName,
     roomAlias = roomAlias,
     roomAvatarUrl = roomAvatarUrl,
+    bridgeNetwork = null,
     roomTopic = roomTopic,
     memberCount = memberCount,
     isEncrypted = isEncrypted,

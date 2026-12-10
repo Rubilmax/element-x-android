@@ -40,6 +40,7 @@ import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMembershipDetails
@@ -247,6 +248,7 @@ private fun RoomPreviewInfo.toContentState(membershipDetails: RoomMembershipDeta
         topic = topic,
         alias = canonicalAlias,
         numberOfMembers = numberOfJoinedMembers,
+        bridgeNetwork = heroes.singleOrNull()?.userId?.bridgeNetwork?.takeIf { isDm },
         roomAvatarUrl = avatarUrl,
         joinAuthorisationStatus = computeJoinAuthorisationStatus(
             membership,
@@ -330,6 +332,7 @@ internal fun RoomInfo.toContentState(
         topic = topic,
         alias = canonicalAlias,
         numberOfMembers = joinedMembersCountOverride ?: joinedMembersCount,
+        bridgeNetwork = bridgeNetwork,
         roomAvatarUrl = avatarUrl,
         joinAuthorisationStatus = computeJoinAuthorisationStatus(
             membership = currentUserMembership,

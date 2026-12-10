@@ -21,6 +21,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
 import io.element.android.libraries.matrix.ui.model.getAvatarData
@@ -121,6 +122,7 @@ class ThreadsListPresenter(
             threads = threads,
             roomId = room.roomId,
             roomName = roomInfo.name ?: room.roomId.value,
+            bridgeNetwork = roomInfo.bridgeNetwork,
             roomAvatarUrl = roomInfo.avatarUrl,
             isRoomTombstoned = roomInfo.successorRoom != null,
             heroes = heroes,

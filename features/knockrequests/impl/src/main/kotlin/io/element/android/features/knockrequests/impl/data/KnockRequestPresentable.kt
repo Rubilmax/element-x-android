@@ -13,6 +13,8 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 
 @Immutable
 interface KnockRequestPresentable {
@@ -28,6 +30,7 @@ interface KnockRequestPresentable {
         name = displayName,
         url = avatarUrl,
         size = size,
+        badge = userId.bridgeNetwork?.avatarBadge,
     )
 
     fun getBestName(): String {

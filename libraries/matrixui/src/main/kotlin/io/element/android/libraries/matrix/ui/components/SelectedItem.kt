@@ -96,7 +96,7 @@ fun SelectedItem(
                 }
             )
             .clearAndSetSemantics {
-                contentDescription = a11yContentDescription
+                contentDescription = avatarData.badge?.let { "$a11yContentDescription, ${it.label}" } ?: a11yContentDescription
                 if (canRemove) {
                     // Note: this does not set the click effect to the whole Box
                     // when talkback is not enabled

@@ -1,0 +1,19 @@
+<!-- Brand glyph from Simple Icons 12.4.0 (CC0-1.0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#0866FF"
+        android:pathData="M12,0a12,12 0,1 0,0 24a12,12 0,1 0,0 -24z" />
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M.001 11.639 C.001 4.949 5.241 0 12.001 0 S24 4.95 24 11.639 c0 6.689 -5.24 11.638 -12 11.638 -1.21 0 -2.38 -.16 -3.47 -.46 a.96 .96 0 0 0 -.64 .05 l-2.39 1.05 a.96 .96 0 0 1 -1.35 -.85 l-.07 -2.14 a.97 .97 0 0 0 -.32 -.68 A11.39 11.389 0 0 1 .002 11.64 z m8.32 -2.19 l-3.52 5.6 c-.35 .53 .32 1.139 .82 .75 l3.79 -2.87 c.26 -.2 .6 -.2 .87 0 l2.8 2.1 c.84 .63 2.04 .4 2.6 -.48 l3.52 -5.6 c.35 -.53 -.32 -1.13 -.82 -.75 l-3.79 2.87 c-.25 .2 -.6 .2 -.86 0 l-2.8 -2.1 a1.8 1.8 0 0 0 -2.61 .48 z" />
+    </group>
+</vector>

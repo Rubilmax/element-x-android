@@ -15,6 +15,7 @@ import io.element.android.libraries.designsystem.preview.LAST_MESSAGE
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
 import io.element.android.libraries.designsystem.preview.USER_NAME_BOB
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -22,6 +23,7 @@ import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.model.InviteSender
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import kotlinx.collections.immutable.toImmutableList
 
 open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRoomSummary> {
@@ -171,7 +173,16 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                     latestEvent = LatestEvent.Synced("Manually marked as unread"),
                     isMarkedUnread = true,
                 ),
-            )
+            ),
+            BridgeNetwork.entries.map { network ->
+                val badge = network.avatarBadge
+                aRoomListRoomSummary(
+                    name = "Alice",
+                    id = "!${network.name.lowercase()}:example.org",
+                    avatarData = AvatarData("@alice:example.org", "Alice", size = AvatarSize.RoomListItem, badge = badge),
+                    isDm = true,
+                )
+            },
         ).flatten()
 }
 

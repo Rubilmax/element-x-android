@@ -10,8 +10,10 @@ package io.element.android.libraries.matrix.ui.model
 
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -25,12 +27,14 @@ data class SelectRoomInfo(
     val heroes: ImmutableList<MatrixUser>,
     val isDm: Boolean,
     val isTombstoned: Boolean,
+    val bridgeNetwork: BridgeNetwork? = null,
 ) {
     fun getAvatarData(size: AvatarSize) = AvatarData(
         id = roomId.value,
         name = name,
         url = avatarUrl,
         size = size,
+        badge = bridgeNetwork?.avatarBadge,
     )
 }
 
@@ -44,4 +48,5 @@ fun RoomInfo.toSelectRoomInfo() = SelectRoomInfo(
     canonicalAlias = canonicalAlias,
     isDm = isDm,
     isTombstoned = successorRoom != null,
+    bridgeNetwork = bridgeNetwork,
 )

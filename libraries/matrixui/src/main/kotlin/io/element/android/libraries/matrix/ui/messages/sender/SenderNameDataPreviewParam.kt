@@ -53,6 +53,7 @@ open class SenderNameDataPreviewParam : PreviewParameterProvider<SenderNameData>
                     ),
                 ),
             ),
+            aSenderNameData(userId = UserId("@whatsapp_123:example.com")),
         )
 }
 

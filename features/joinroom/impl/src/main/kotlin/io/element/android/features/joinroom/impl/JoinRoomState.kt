@@ -14,6 +14,7 @@ import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteS
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
@@ -21,6 +22,7 @@ import io.element.android.libraries.matrix.api.room.join.JoinRoom
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.InviteSender
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import kotlinx.collections.immutable.ImmutableList
 
 internal const val MAX_KNOCK_MESSAGE_LENGTH = 500
@@ -82,6 +84,7 @@ sealed interface ContentState {
         val joinAuthorisationStatus: JoinAuthorisationStatus,
         val joinRule: JoinRule?,
         val details: LoadedDetails,
+        val bridgeNetwork: BridgeNetwork? = null,
     ) : ContentState {
         val showMemberCount = numberOfMembers != null
         val isSpace = details is LoadedDetails.Space
@@ -92,6 +95,7 @@ sealed interface ContentState {
                 name = name,
                 url = roomAvatarUrl,
                 size = size,
+                badge = bridgeNetwork?.avatarBadge,
             )
         }
     }
