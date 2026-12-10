@@ -29,6 +29,7 @@ data class ActionListState(
             val recentEmojis: ImmutableList<String>,
             val verifiedUserSendFailure: VerifiedUserSendFailure,
             val actions: ImmutableList<TimelineItemAction>,
+            val startCollapsed: Boolean = false,
         ) : Target
     }
 }

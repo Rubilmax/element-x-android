@@ -806,7 +806,7 @@ class MessagesFlowNode(
                     NavTarget.LocationViewer(mode = mode).takeIf { locationService.isServiceAvailable().value }
                 } else {
                     displayVulkanNotSupportedError = true
-                    null
+                    return true
                 }
             }
             is TimelineItemVoiceContent,

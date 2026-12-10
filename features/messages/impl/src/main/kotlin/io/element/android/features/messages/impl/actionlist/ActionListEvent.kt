@@ -16,5 +16,6 @@ sealed interface ActionListEvent {
     data class ComputeForMessage(
         val event: TimelineItem.Event,
         val userEventPermissions: UserEventPermissions,
+        val startCollapsed: Boolean = false,
     ) : ActionListEvent
 }
