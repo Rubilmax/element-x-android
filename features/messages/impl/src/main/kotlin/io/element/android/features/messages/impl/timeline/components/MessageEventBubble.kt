@@ -67,6 +67,7 @@ fun MessageEventBubble(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
     customBackgroundColor: Color? = null,
     borderColor: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
@@ -79,6 +80,7 @@ fun MessageEventBubble(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
+                onDoubleClick = onDoubleClick,
                 indication = ripple(focusRingShape = bubbleShape),
                 interactionSource = interactionSource
             )

@@ -10,6 +10,7 @@
 
 package io.element.android.features.messages.impl.pinned.list
 
+import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -70,6 +71,7 @@ class PinnedMessagesListViewTest : RobolectricTest() {
                 onEventClick = callback
             )
             onAllNodesWithText(content.filename).onFirst().performClick()
+            mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
         }
     }
 

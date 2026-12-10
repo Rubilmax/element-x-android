@@ -104,6 +104,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.model.event.canReact
 import io.element.android.features.messages.impl.timeline.model.event.ensureActiveLiveLocation
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
@@ -605,12 +606,19 @@ private fun TimelineItemEventRowContent(
             background to border
         }
 
+        val canReact = !selectionData.isSelectionModeActive && timelineRoomInfo.userHasPermissionToSendReaction && event.content.canReact()
+        val onDoubleClick = if (canReact) {
+            { onReactionClick("❤️") }
+        } else {
+            null
+        }
         MessageEventBubble(
             modifier = Modifier.layoutId(EventRowLayoutId.Message),
             state = bubbleState,
             interactionSource = interactionSource,
             onClick = onContentClick,
             onLongClick = onLongClick,
+            onDoubleClick = onDoubleClick,
             customBackgroundColor = dangerousContentBubbleColor,
             borderColor = borderColor,
         ) {
