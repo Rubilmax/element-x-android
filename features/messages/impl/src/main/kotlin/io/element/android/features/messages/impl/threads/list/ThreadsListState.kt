@@ -8,6 +8,7 @@
 package io.element.android.features.messages.impl.threads.list
 
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.collections.immutable.ImmutableList
 
@@ -18,5 +19,6 @@ data class ThreadsListState(
     val isRoomTombstoned: Boolean,
     val heroes: ImmutableList<AvatarData>,
     val threads: ImmutableList<ThreadListRowItem>,
+    val bridgeNetwork: BridgeNetwork?,
     val eventSink: (ThreadsListEvent) -> Unit,
 )

@@ -31,6 +31,7 @@ import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.ui.components.BridgeName
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +95,8 @@ private fun RoomListModalBottomSheetContent(
     ) {
         ListItem(
             content = {
-                Text(
+                BridgeName(
+                    badge = contextMenu.badge,
                     text = contextMenu.roomName ?: stringResource(id = CommonStrings.common_no_room_name),
                     style = ElementTheme.typography.fontBodyLgMedium,
                     fontStyle = FontStyle.Italic.takeIf { contextMenu.roomName == null }

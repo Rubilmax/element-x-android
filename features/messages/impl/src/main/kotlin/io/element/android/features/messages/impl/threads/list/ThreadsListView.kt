@@ -60,6 +60,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.asEventId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.threads.ThreadListItem
 import io.element.android.libraries.matrix.api.room.threads.ThreadListItemEvent
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
@@ -68,6 +69,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetail
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -94,7 +96,7 @@ fun ThreadsListView(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.clearAndSetSemantics {
                             heading()
-                            contentDescription = description
+                            contentDescription = state.bridgeNetwork?.avatarBadge?.let { "$description, ${it.label}" } ?: description
                         },
                     ) {
                         Avatar(
@@ -103,6 +105,7 @@ fun ThreadsListView(
                                 name = state.roomName,
                                 url = state.roomAvatarUrl,
                                 size = AvatarSize.CurrentUserTopBar,
+                                badge = state.bridgeNetwork?.avatarBadge,
                             ),
                             avatarType = AvatarType.Room(
                                 heroes = state.heroes,
@@ -202,6 +205,7 @@ private fun ThreadListItemRow(
                 name = senderProfile.getDisambiguatedDisplayName(rootEvent.senderId),
                 url = senderProfile.getAvatarUrl(),
                 size = AvatarSize.ThreadsListItem,
+                badge = rootEvent.senderId.bridgeNetwork?.avatarBadge,
             ),
             avatarType = AvatarType.User,
             contentDescription = null,
@@ -302,6 +306,7 @@ private fun ThreadListItemRow(
                             name = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
                             url = latestEvent.senderProfile.getAvatarUrl(),
                             size = AvatarSize.TimelineThreadLatestEventSender,
+                            badge = latestEvent.senderId.bridgeNetwork?.avatarBadge,
                         ),
                         avatarType = AvatarType.User,
                         contentDescription = null,
@@ -331,6 +336,7 @@ internal fun ThreadsListViewPreview() {
                 roomId = RoomId("!room-id:server"),
                 roomName = ROOM_NAME,
                 roomAvatarUrl = null,
+                bridgeNetwork = null,
                 heroes = persistentListOf(),
                 threads = List(10) { aThreadListRowItem(threadId = ThreadId("\$thread-$it")) }.toImmutableList(),
                 isRoomTombstoned = false,

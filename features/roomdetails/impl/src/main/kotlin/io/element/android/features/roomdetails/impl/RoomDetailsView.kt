@@ -80,14 +80,17 @@ import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toText
 import io.element.android.libraries.testtags.TestTags
@@ -152,6 +155,7 @@ fun RoomDetailsView(
                         avatarUrl = state.roomAvatarUrl,
                         roomId = state.roomId,
                         roomName = state.roomName,
+                        bridgeNetwork = state.bridgeNetwork,
                         roomAlias = state.roomAlias,
                         heroes = state.heroes,
                         isTombstoned = state.isTombstoned,
@@ -167,6 +171,7 @@ fun RoomDetailsView(
                     DmHeaderSection(
                         otherMember = state.roomType.otherMember,
                         roomName = state.roomName,
+                        bridgeNetwork = state.bridgeNetwork,
                         isTombstoned = state.isTombstoned,
                         openAvatarPreview = { name, avatarUrl ->
                             openAvatarPreview(name, avatarUrl)
@@ -462,6 +467,7 @@ private fun RoomHeaderSection(
     avatarUrl: String?,
     roomId: RoomId,
     roomName: String,
+    bridgeNetwork: BridgeNetwork?,
     roomAlias: RoomAlias?,
     heroes: ImmutableList<MatrixUser>,
     isTombstoned: Boolean,
@@ -474,8 +480,15 @@ private fun RoomHeaderSection(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val badge = bridgeNetwork?.avatarBadge
         Avatar(
-            avatarData = AvatarData(roomId.value, roomName, avatarUrl, AvatarSize.RoomDetailsHeader),
+            avatarData = AvatarData(
+                id = roomId.value,
+                name = roomName,
+                url = avatarUrl,
+                size = AvatarSize.RoomDetailsHeader,
+                badge = badge,
+            ),
             avatarType = AvatarType.Room(
                 heroes = heroes.map { user ->
                     user.getAvatarData(size = AvatarSize.RoomDetailsHeader)
@@ -484,7 +497,7 @@ private fun RoomHeaderSection(
             ),
             contentDescription = stringResource(CommonStrings.a11y_room_avatar),
             modifier = Modifier
-                .clip(CircleShape)
+                .then(if (badge == null) Modifier.clip(CircleShape) else Modifier)
                 .then(
                     if (avatarUrl != null) {
                         Modifier.clickable(
@@ -524,6 +537,7 @@ private fun RoomHeaderSection(
 private fun DmHeaderSection(
     otherMember: RoomMember,
     roomName: String,
+    bridgeNetwork: BridgeNetwork?,
     isTombstoned: Boolean,
     openAvatarPreview: (name: String, url: String) -> Unit,
     onSubtitleClick: (String) -> Unit,
@@ -536,8 +550,12 @@ private fun DmHeaderSection(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val avatarUrl = otherMember.avatarUrl
+        val badge = (bridgeNetwork ?: otherMember.userId.bridgeNetwork)?.avatarBadge
         Avatar(
-            avatarData = AvatarData(otherMember.userId.value, roomName, avatarUrl, AvatarSize.RoomDetailsHeader),
+            avatarData = otherMember.getAvatarData(AvatarSize.RoomDetailsHeader).copy(
+                name = roomName,
+                badge = badge,
+            ),
             avatarType = AvatarType.Room(
                 heroes = persistentListOf(
                     otherMember.getAvatarData(size = AvatarSize.RoomDetailsHeader)
@@ -546,7 +564,7 @@ private fun DmHeaderSection(
             ),
             contentDescription = stringResource(CommonStrings.a11y_room_avatar),
             modifier = Modifier
-                .clip(CircleShape)
+                .then(if (badge == null) Modifier.clip(CircleShape) else Modifier)
                 .then(
                     if (avatarUrl != null) {
                         Modifier.clickable(

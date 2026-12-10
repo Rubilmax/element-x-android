@@ -46,6 +46,8 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.ui.strings.CommonStrings
 
 /**
@@ -76,6 +78,7 @@ internal fun IncomingCallScreen(
                     name = notificationData.senderName,
                     url = notificationData.avatarUrl,
                     size = AvatarSize.IncomingCall,
+                    badge = notificationData.senderId.bridgeNetwork?.avatarBadge,
                 ),
                 avatarType = AvatarType.User,
             )

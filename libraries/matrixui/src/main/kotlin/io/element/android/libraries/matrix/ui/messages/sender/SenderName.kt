@@ -22,11 +22,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetails
+import io.element.android.libraries.matrix.ui.components.BridgeName
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.matrix.ui.model.toEmojiText
 
 // https://www.figma.com/file/Ni6Ii8YKtmXCKYNE90cC67/Timeline-(new)?type=design&node-id=917-80169&mode=design&t=A0CJCBbMqR8NOwUQ-0
@@ -42,18 +46,19 @@ fun SenderName(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val badge = senderId.bridgeNetwork?.avatarBadge
         when (senderProfile) {
             is ProfileDetails.Error,
             ProfileDetails.Pending,
             ProfileDetails.Unavailable -> {
-                MainText(text = senderId.value, mode = senderNameMode)
+                MainText(text = senderId.value, mode = senderNameMode, badge = badge)
             }
             is ProfileDetails.Ready -> {
                 val displayName = senderProfile.displayName
                 if (displayName.isNullOrEmpty()) {
-                    MainText(text = senderId.value, mode = senderNameMode)
+                    MainText(text = senderId.value, mode = senderNameMode, badge = badge)
                 } else {
-                    MainText(text = displayName, mode = senderNameMode)
+                    MainText(text = displayName, mode = senderNameMode, badge = badge)
                     if (senderProfile.displayNameAmbiguous) {
                         SecondaryText(text = senderId.value, mode = senderNameMode)
                     }
@@ -80,6 +85,7 @@ fun SenderName(
 private fun RowScope.MainText(
     text: String,
     mode: SenderNameMode,
+    badge: AvatarData.Badge?,
 ) {
     val style = when (mode) {
         is SenderNameMode.Timeline -> ElementTheme.typography.fontBodyMdMedium
@@ -97,7 +103,8 @@ private fun RowScope.MainText(
         SenderNameMode.ActionList,
         SenderNameMode.Reply -> ElementTheme.colors.textPrimary
     }
-    Text(
+    BridgeName(
+        badge = badge,
         modifier = modifier
             .clipToBounds()
             .weight(1f, fill = false),

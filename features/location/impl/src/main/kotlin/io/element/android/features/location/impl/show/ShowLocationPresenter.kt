@@ -47,9 +47,11 @@ import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.room.joinedRoomMembers
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.services.toolbox.api.strings.StringProvider
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -151,6 +153,7 @@ class ShowLocationPresenter(
                             displayName = mode.senderName,
                             avatarData = AvatarData(
                                 id = mode.senderId.value,
+                                badge = mode.senderId.bridgeNetwork?.avatarBadge,
                                 name = mode.senderName,
                                 url = mode.senderAvatarUrl,
                                 size = AvatarSize.UserListItem,
@@ -189,6 +192,7 @@ class ShowLocationPresenter(
                                     name = displayName,
                                     url = avatarUrl,
                                     size = AvatarSize.UserListItem,
+                                    badge = share.userId.bridgeNetwork?.avatarBadge,
                                 ),
                                 formattedTimestamp = formattedTimestamp,
                                 location = location,
