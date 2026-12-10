@@ -20,6 +20,11 @@ import io.element.android.libraries.matrix.api.room.location.AssetType
 @Immutable
 sealed interface MessageType
 
+sealed interface MessageTypeWithFormattedBody : MessageType {
+    val body: String
+    val formatted: FormattedBody?
+}
+
 @Immutable
 sealed interface MessageTypeWithAttachment : MessageType {
     val filename: String
@@ -31,9 +36,9 @@ sealed interface MessageTypeWithAttachment : MessageType {
 }
 
 data class EmoteMessageType(
-    val body: String,
-    val formatted: FormattedBody?
-) : MessageType
+    override val body: String,
+    override val formatted: FormattedBody?
+) : MessageTypeWithFormattedBody
 
 data class ImageMessageType(
     override val filename: String,
@@ -93,20 +98,20 @@ data class FileMessageType(
 ) : MessageTypeWithAttachment
 
 data class NoticeMessageType(
-    val body: String,
-    val formatted: FormattedBody?
-) : MessageType
+    override val body: String,
+    override val formatted: FormattedBody?
+) : MessageTypeWithFormattedBody
 
 data class TextMessageType(
-    val body: String,
-    val formatted: FormattedBody?
-) : MessageType
+    override val body: String,
+    override val formatted: FormattedBody?
+) : MessageTypeWithFormattedBody
 
 data class GalleryMessageType(
-    val body: String,
-    val formatted: FormattedBody?,
+    override val body: String,
+    override val formatted: FormattedBody?,
     val items: List<GalleryItemType>,
-) : MessageType
+) : MessageTypeWithFormattedBody
 
 @Immutable
 sealed interface GalleryItemType {

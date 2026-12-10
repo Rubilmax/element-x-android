@@ -24,10 +24,12 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherState
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileChangeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetails
@@ -66,24 +68,26 @@ class InReplyToMetadataKtTest : RobolectricTest() {
 
     @Test
     fun `an image message content`() = runTest {
+        val html = FormattedBody(MessageFormat.HTML, "<a href='https://matrix.to/#/$A_USER_ID'>@Alice Smith</a>")
         moleculeFlow(RecompositionMode.Immediate) {
             anInReplyToDetailsReady(
                 eventContent = aMessageContent(
                     messageType = ImageMessageType(
                         filename = "filename",
                         caption = null,
-                        formattedCaption = null,
+                        formattedCaption = html,
                         source = aMediaSource(),
                         info = anImageInfo(),
                     )
-                )
+                ),
+                textContent = "@Alice Smith",
             ).metadata(hideImage = false)
         }.test {
             assertThat(awaitItem()).isEqualTo(
                 InReplyToMetadata.Thumbnail(
                     attachmentThumbnailInfo = AttachmentThumbnailInfo(
                         thumbnailSource = aMediaSource(),
-                        textContent = "body",
+                        textContent = "@Alice Smith",
                         type = AttachmentThumbnailType.Image,
                         blurHash = A_BLUR_HASH,
                     )

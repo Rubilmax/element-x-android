@@ -10,6 +10,7 @@ package io.element.android.libraries.matrix.api.core
 
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
+import io.element.android.libraries.matrix.api.permalink.mentionLinkLabel
 
 /**
  * This class contains pattern to match the different Matrix ids
@@ -63,7 +64,9 @@ object MatrixPatterns {
     private val PATTERN_FIND_RAW_IDENTIFIER = "\\S+:[A-Za-z0-9.-]*[A-Za-z0-9](:[0-9]{2,5})?".toRegex(RegexOption.IGNORE_CASE)
 
     // `@room` must not be part of a larger word (i.e. `@roomba` or `me@room`).
-    private val PATTERN_FIND_AT_ROOM = "(?<![\\p{L}\\p{N}_])@room(?![\\p{L}\\p{N}_])".toRegex()
+    private val PATTERN_FIND_AT_ROOM = """(?<![\p{L}\p{N}_])@room(?![\p{L}\p{N}_])""".toRegex()
+    private val PATTERN_MARKDOWN_LINK = """\[((?:\\\p{Punct}|[^\[\]\\\r\n])+)]\((\S+?)\)""".toRegex()
+    private val PATTERN_ESCAPED_PUNCTUATION = """\\(\p{Punct})""".toRegex()
 
     /**
      * Tells if a string is a valid user Id.
@@ -129,11 +132,31 @@ object MatrixPatterns {
      * Note not all cases are implemented.
      */
     fun findPatterns(text: CharSequence, permalinkParser: PermalinkParser): List<MatrixPatternResult> {
-        val rawTextMatches = PATTERN_FIND_RAW_IDENTIFIER.findAll(text)
-        val urlMatches = "\\[\\S+\\]\\((\\S+)\\)".toRegex(RegexOption.IGNORE_CASE).findAll(text)
-        val atRoomMatches = PATTERN_FIND_AT_ROOM.findAll(text)
+        val links = PATTERN_MARKDOWN_LINK.findAll(text).mapNotNull { match ->
+            val (textLabel, url) = match.destructured
+            val start = match.range.first
+            val end = match.range.last + 1
+            when (val permalink = permalinkParser.parse(url)) {
+                is PermalinkData.UserLink -> {
+                    val label = PATTERN_ESCAPED_PUNCTUATION.replace(textLabel, "$1")
+                    MatrixPatternResult(MatrixPatternType.USER_ID, permalink.userId.value, start, end, permalink.userId.mentionLinkLabel(label, url))
+                }
+                is PermalinkData.RoomLink -> {
+                    when (permalink.roomIdOrAlias) {
+                        is RoomIdOrAlias.Alias -> MatrixPatternType.ROOM_ALIAS
+                        is RoomIdOrAlias.Id -> if (permalink.eventId == null) MatrixPatternType.ROOM_ID else null
+                    }?.let { type -> MatrixPatternResult(type, permalink.roomIdOrAlias.identifier, start, end) }
+                }
+                is PermalinkData.FallbackLink,
+                is PermalinkData.RoomEmailInviteLink -> null
+            }
+        }.toList()
+        fun outsideLinks(match: MatchResult): Boolean {
+            return links.none { match.range.first < it.end && match.range.last >= it.start }
+        }
         return buildList {
-            for (match in rawTextMatches) {
+            addAll(links)
+            for (match in PATTERN_FIND_RAW_IDENTIFIER.findAll(text).filter(::outsideLinks)) {
                 // Match existing id and alias patterns in the text
                 val type = when {
                     isUserId(match.value) -> MatrixPatternType.USER_ID
@@ -146,25 +169,7 @@ object MatrixPatterns {
                     add(MatrixPatternResult(type, match.value, match.range.first, match.range.last + 1))
                 }
             }
-            for (match in urlMatches) {
-                // Extract the link and check if it's a valid permalink
-                val urlMatch = match.groupValues[1]
-                when (val permalink = permalinkParser.parse(urlMatch)) {
-                    is PermalinkData.UserLink -> {
-                        add(MatrixPatternResult(MatrixPatternType.USER_ID, permalink.userId.value, match.range.first, match.range.last + 1))
-                    }
-                    is PermalinkData.RoomLink -> {
-                        when (permalink.roomIdOrAlias) {
-                            is RoomIdOrAlias.Alias -> MatrixPatternType.ROOM_ALIAS
-                            is RoomIdOrAlias.Id -> if (permalink.eventId == null) MatrixPatternType.ROOM_ID else null
-                        }?.let { type ->
-                            add(MatrixPatternResult(type, permalink.roomIdOrAlias.identifier, match.range.first, match.range.last + 1))
-                        }
-                    }
-                    else -> Unit
-                }
-            }
-            for (match in atRoomMatches) {
+            for (match in PATTERN_FIND_AT_ROOM.findAll(text).filter(::outsideLinks)) {
                 // Special case for `@room` mentions
                 add(MatrixPatternResult(MatrixPatternType.AT_ROOM, match.value, match.range.first, match.range.last + 1))
             }
@@ -180,4 +185,4 @@ enum class MatrixPatternType {
     AT_ROOM
 }
 
-data class MatrixPatternResult(val type: MatrixPatternType, val value: String, val start: Int, val end: Int)
+data class MatrixPatternResult(val type: MatrixPatternType, val value: String, val start: Int, val end: Int, val label: String? = null)

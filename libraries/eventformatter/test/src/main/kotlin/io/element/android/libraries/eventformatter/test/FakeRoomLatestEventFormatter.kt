@@ -17,12 +17,12 @@ class FakeRoomLatestEventFormatter : RoomLatestEventFormatter {
     var lastIsDmRoom: Boolean? = null
         private set
 
-    override fun format(latestEvent: LatestEventValue.Local, isDmRoom: Boolean): CharSequence? {
+    override fun format(latestEvent: LatestEventValue.Local, isDmRoom: Boolean, showIcons: Boolean): CharSequence? {
         lastIsDmRoom = isDmRoom
         return result
     }
 
-    override fun format(latestEvent: LatestEventValue.Remote, isDmRoom: Boolean): CharSequence? {
+    override fun format(latestEvent: LatestEventValue.Remote, isDmRoom: Boolean, showIcons: Boolean): CharSequence? {
         lastIsDmRoom = isDmRoom
         return result
     }

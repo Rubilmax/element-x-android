@@ -129,6 +129,21 @@ class DefaultTextPillificatorTest : RobolectricTest() {
     }
 
     @Test
+    fun `pillify - restores the contact name from a markdown mention`() {
+        val userId = UserId("@user:server.com")
+        val url = "https://matrix.to/#/$userId"
+        val helper = aTextPillificationHelper(
+            permalinkParser = FakePermalinkParser(result = { PermalinkData.UserLink(userId) }),
+            permalinkBuilder = FakePermalinkBuilder(permalinkForUserLambda = { Result.success(url) }),
+        )
+
+        val mention = helper.pillify("Ask [@Alice Smith]($url)", pillifyPermalinks = false).getMentionSpans().single()
+
+        assertThat(mention.type).isEqualTo(MentionType.User(userId))
+        assertThat(mention.displayText).isEqualTo("@Alice Smith")
+    }
+
+    @Test
     fun `pillify - adds pills for room aliases`() {
         val text = "A #room:server.com"
         val roomAlias = RoomAlias("#room:server.com")

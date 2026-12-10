@@ -59,6 +59,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.ui.messages.toHtmlDocument
 import io.element.android.libraries.mediaviewer.api.util.FileExtensionExtractor
+import io.element.android.libraries.textcomposer.mentions.getMentionSpans
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jsoup.nodes.Document
@@ -485,11 +486,11 @@ class TimelineItemContentMessageFactory(
             .let { textPillificator.pillify(it) }
             .safeLinkify()
     }
-}
 
-@Suppress("USELESS_ELVIS")
-private fun String.withLinks(): CharSequence? {
-    // Note: toSpannable() can return null when running unit tests
-    val spannable = safeLinkify().toSpannable() ?: return null
-    return spannable.takeIf { spannable.getSpans<URLSpan>(0, length).isNotEmpty() }
+    @Suppress("USELESS_ELVIS")
+    private fun String.withLinks(): CharSequence? {
+        // Note: toSpannable() can return null when running unit tests.
+        val spannable = textPillificator.pillify(this).safeLinkify().toSpannable() ?: return null
+        return spannable.takeIf { it.getSpans<URLSpan>().isNotEmpty() || it.getMentionSpans().isNotEmpty() }
+    }
 }

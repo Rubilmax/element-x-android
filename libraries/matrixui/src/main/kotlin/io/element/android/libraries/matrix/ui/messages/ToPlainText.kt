@@ -12,7 +12,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
-import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithFormattedBody
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
@@ -20,10 +20,10 @@ import org.jsoup.nodes.TextNode
 import org.jsoup.select.NodeVisitor
 
 /**
- * Converts the HTML string in [TextMessageType.formatted] to a plain text representation by parsing it and removing all formatting.
- * If the message is not formatted or the format is not [MessageFormat.HTML], the [TextMessageType.body] is returned instead.
+ * Converts the HTML string in [MessageTypeWithFormattedBody.formatted] to plain text, including mention link labels.
+ * If the message has no usable HTML, returns [MessageTypeWithFormattedBody.body].
  */
-fun TextMessageType.toPlainText(
+fun MessageTypeWithFormattedBody.toPlainText(
     permalinkParser: PermalinkParser,
 ) = formatted?.toPlainText(permalinkParser) ?: body
 

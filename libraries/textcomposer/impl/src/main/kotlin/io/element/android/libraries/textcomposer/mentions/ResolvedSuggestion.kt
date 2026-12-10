@@ -19,7 +19,15 @@ import io.element.android.libraries.slashcommands.api.SlashCommandSuggestion
 @Immutable
 sealed interface ResolvedSuggestion {
     data object AtRoom : ResolvedSuggestion
-    data class Member(val roomMember: RoomMember) : ResolvedSuggestion
+    data class Member(val roomMember: RoomMember) : ResolvedSuggestion {
+        val mentionLabel: String?
+            get() = roomMember.displayName
+                ?.lineSequence()
+                ?.joinToString(" ")
+                ?.trim()
+                ?.takeUnless { it.isBlank() || it == roomMember.userId.value }
+                ?.let { "@${it.removePrefix("@")}" }
+    }
     data class Alias(
         val roomAlias: RoomAlias,
         val roomId: RoomId,

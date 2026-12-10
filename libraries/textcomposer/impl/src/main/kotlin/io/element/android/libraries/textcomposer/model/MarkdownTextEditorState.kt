@@ -33,6 +33,8 @@ import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.mentions.getMentionSpans
 import kotlinx.parcelize.Parcelize
 
+private val markdownLabelSpecialCharacters = Regex("""[\\\[\]*_\u0060~<>&]""")
+
 @Stable
 class MarkdownTextEditorState(
     initialText: String?,
@@ -112,7 +114,7 @@ class MarkdownTextEditorState(
             is ResolvedSuggestion.Member -> {
                 val currentText = SpannableStringBuilder(text.value())
                 val userId = resolvedSuggestion.roomMember.userId
-                val mentionSpan = mentionSpanProvider.createUserMentionSpan(userId)
+                val mentionSpan = mentionSpanProvider.createUserMentionSpan(userId, resolvedSuggestion.mentionLabel)
                 currentText.replace(suggestion.start, suggestion.end, "@ ")
                 val end = suggestion.start + 1
                 currentText.setSpan(mentionSpan, suggestion.start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -151,7 +153,9 @@ class MarkdownTextEditorState(
                         when (mention.type) {
                             is MentionType.User -> {
                                 permalinkBuilder.permalinkForUser(mention.type.userId).getOrNull()?.let { link ->
-                                    replace(start, end, "[${mention.type.userId}]($link)")
+                                    val label = mention.linkLabel?.replace(markdownLabelSpecialCharacters) { "\\${it.value}" }
+                                        ?: mention.type.userId.value
+                                    replace(start, end, "[$label]($link)")
                                 }
                             }
                             is MentionType.Everyone -> {

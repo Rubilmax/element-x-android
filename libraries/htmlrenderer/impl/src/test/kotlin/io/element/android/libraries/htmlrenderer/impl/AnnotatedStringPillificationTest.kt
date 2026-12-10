@@ -109,6 +109,16 @@ class AnnotatedStringPillificationTest : RobolectricTest() {
     }
 
     @Test
+    fun `a markdown mention keeps its contact name`() {
+        val url = "https://matrix.to/#/$userId"
+        val parser = aPermalinkParser { if (it == url) PermalinkData.UserLink(userId) else null }
+        val result = AnnotatedString("Ask [@Alice Smith]($url).").pillify(emptyMap(), parser, aPermalinkBuilder())
+
+        assertThat(result.inlineContent.values.single()).isEqualTo(MentionNodeContent.User("@Alice Smith", userId, url))
+        assertThat(result.text.text).isEqualTo("Ask @Alice Smith.")
+    }
+
+    @Test
     fun `a user permalink becomes a user pill`() {
         val permalink = "https://matrix.to/#/@alice:example.org"
         val permalinkParser = aPermalinkParser { if (it == permalink) PermalinkData.UserLink(userId) else null }

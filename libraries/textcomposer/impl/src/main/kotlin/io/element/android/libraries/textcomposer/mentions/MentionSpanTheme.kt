@@ -147,8 +147,8 @@ internal fun MentionSpanThemePreview() {
         }
 
         val textColor = ElementTheme.colors.textPrimary.toArgb()
-        fun mentionSpanMe() = provider.getMentionSpanFor("mention", "https://matrix.to/#/@me:matrix.org")
-        fun mentionSpanOther() = provider.getMentionSpanFor("mention", "https://matrix.to/#/@other:matrix.org")
+        fun mentionSpanMe() = provider.getMentionSpanFor("@me:matrix.org", "https://matrix.to/#/@me:matrix.org")
+        fun mentionSpanOther() = provider.getMentionSpanFor("@other:matrix.org", "https://matrix.to/#/@other:matrix.org")
         fun mentionSpanRoom() = provider.getMentionSpanFor("room:matrix.org", "https://matrix.to/#/#room:matrix.org")
         fun mentionSpanEveryone() = provider.createEveryoneMentionSpan()
         mentionSpanTheme.updateStyles()
@@ -211,8 +211,8 @@ private fun MentionSpanThemeInTimelineContent(
     }
 
     val textColor = ElementTheme.colors.textPrimary.toArgb()
-    fun mentionSpanMe() = provider.getMentionSpanFor("mention", "https://matrix.to/#/@me:matrix.org")
-    fun mentionSpanOther() = provider.getMentionSpanFor("mention", "https://matrix.to/#/@other:matrix.org")
+    fun mentionSpanMe() = provider.getMentionSpanFor("@me:matrix.org", "https://matrix.to/#/@me:matrix.org")
+    fun mentionSpanOther() = provider.getMentionSpanFor("@other:matrix.org", "https://matrix.to/#/@other:matrix.org")
     mentionSpanTheme.updateStyles()
 
     AndroidView(

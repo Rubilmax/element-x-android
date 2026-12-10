@@ -416,21 +416,21 @@ class DefaultNotifiableEventResolver(
         hasImageUri: Boolean,
     ): String? {
         return when (val messageType = content.messageType) {
-            is AudioMessageType -> messageType.bestDescription
+            is AudioMessageType -> messageType.toPlainText(permalinkParser)
             is VoiceMessageType -> stringProvider.getString(CommonStrings.common_voice_message)
-            is EmoteMessageType -> "* $senderDisambiguatedDisplayName ${messageType.body}"
-            is FileMessageType -> messageType.bestDescription
+            is EmoteMessageType -> "* $senderDisambiguatedDisplayName ${messageType.toPlainText(permalinkParser)}"
+            is FileMessageType -> messageType.toPlainText(permalinkParser)
             is ImageMessageType -> if (hasImageUri) {
-                messageType.caption
+                messageType.formattedCaption?.toPlainText(permalinkParser) ?: messageType.caption
             } else {
-                messageType.bestDescription
+                messageType.toPlainText(permalinkParser)
             }
-            is StickerMessageType -> messageType.bestDescription
-            is NoticeMessageType -> messageType.body
+            is StickerMessageType -> messageType.toPlainText(permalinkParser)
+            is NoticeMessageType -> messageType.toPlainText(permalinkParser)
             is TextMessageType -> messageType.toPlainText(permalinkParser = permalinkParser)
-            is VideoMessageType -> messageType.bestDescription
+            is VideoMessageType -> messageType.toPlainText(permalinkParser)
             is LocationMessageType -> messageType.body
-            is GalleryMessageType -> messageType.body
+            is GalleryMessageType -> messageType.toPlainText(permalinkParser)
             is OtherMessageType -> messageType.body
         }
     }

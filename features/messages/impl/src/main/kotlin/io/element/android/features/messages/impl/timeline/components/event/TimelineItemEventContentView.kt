@@ -65,6 +65,7 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.NotFoundCo
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.rememberEventContentValidationState
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
+import io.element.android.libraries.textcomposer.mentions.LocalMentionSpanUpdater
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
@@ -310,7 +311,7 @@ private fun CaptionView(
         val displayedCaption = if (LocalInspectionMode.current) {
             SpannedString(caption)
         } else {
-            formattedCaption ?: SpannedString(caption)
+            SpannedString.valueOf(LocalMentionSpanUpdater.current.rememberMentionSpans(formattedCaption ?: caption))
         }
         CompositionLocalProvider(
             LocalContentColor provides ElementTheme.colors.textPrimary,

@@ -45,11 +45,13 @@ interface RoomListService {
      * @param pageSize the number of rooms to load at once.
      * @param source the source of the rooms, either all rooms or invites.
      * @param coroutineScope the coroutine scope to use for the room list operations.
+     * @param initialFilter the filter to apply before exposing the first room summaries.
      */
     fun createRoomList(
         pageSize: Int,
         source: RoomList.Source,
         coroutineScope: CoroutineScope,
+        initialFilter: RoomListFilter = RoomListFilter.all(),
     ): DynamicRoomList
 
     /**

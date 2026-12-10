@@ -15,6 +15,10 @@ import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.test.room.aRoomMember
+import io.element.android.libraries.matrix.ui.messages.RoomMemberProfilesCache
+import io.element.android.libraries.matrix.ui.messages.RoomNamesCache
+import io.element.android.libraries.textcomposer.mentions.DefaultMentionSpanFormatter
 import io.element.android.libraries.textcomposer.mentions.MentionType
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -26,15 +30,32 @@ class IntentionalMentionSpanProviderTest : RobolectricTest() {
     val warmUpRule = WarmUpRule()
 
     private val permalinkParser = FakePermalinkParser()
-    private val mentionSpanProvider = aMentionSpanProvider(permalinkParser)
+    private val roomMemberProfilesCache = RoomMemberProfilesCache()
+    private val mentionSpanFormatter = DefaultMentionSpanFormatter(roomMemberProfilesCache, RoomNamesCache())
+    private val mentionSpanProvider = aMentionSpanProvider(permalinkParser, mentionSpanFormatter)
 
     @Test
     fun `getting mention span for a user returns a MentionSpan of type USER`() {
         permalinkParser.givenResult(PermalinkData.UserLink(A_USER_ID))
-        val mentionSpan = mentionSpanProvider.getMentionSpanFor("@me:matrix.org", "https://matrix.to/#/${A_USER_ID.value}")
-        assertThat(mentionSpan?.type).isInstanceOf(MentionType.User::class.java)
-        val userType = mentionSpan?.type as MentionType.User
-        assertThat(userType.userId).isEqualTo(A_USER_ID)
+        val mentionSpan = requireNotNull(mentionSpanProvider.getMentionSpanFor(A_USER_ID.value, "https://matrix.to/#/$A_USER_ID"))
+        assertThat(mentionSpan.type).isEqualTo(MentionType.User(A_USER_ID))
+        assertThat(mentionSpan.displayText).isEqualTo(A_USER_ID.value)
+        roomMemberProfilesCache.replace(listOf(aRoomMember(A_USER_ID, displayName = "Alice")))
+        mentionSpan.updateDisplayText(mentionSpanFormatter)
+        assertThat(mentionSpan.displayText).isEqualTo("@Alice")
+    }
+
+    @Test
+    fun `a user mention keeps the contact name supplied by the bridge when profiles update`() {
+        permalinkParser.givenResult(PermalinkData.UserLink(A_USER_ID))
+        val mentionSpan = requireNotNull(mentionSpanProvider.getMentionSpanFor("Alice Smith", "https://matrix.to/#/$A_USER_ID"))
+        assertThat(mentionSpan.type).isEqualTo(MentionType.User(A_USER_ID))
+        assertThat(mentionSpan.displayText).isEqualTo("Alice Smith")
+
+        roomMemberProfilesCache.replace(listOf(aRoomMember(A_USER_ID, displayName = "Alice")))
+        mentionSpan.updateDisplayText(mentionSpanFormatter)
+
+        assertThat(mentionSpan.displayText).isEqualTo("Alice Smith")
     }
 
     @Test

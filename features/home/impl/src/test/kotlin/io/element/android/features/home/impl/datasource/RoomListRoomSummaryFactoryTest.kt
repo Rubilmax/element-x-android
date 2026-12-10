@@ -9,12 +9,23 @@
 package io.element.android.features.home.impl.datasource
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.api.RoomLatestEventFormatter
 import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
+import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
+import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
+import io.element.android.libraries.matrix.test.room.aLocalLatestEvent
+import io.element.android.libraries.matrix.test.room.aRemoteLatestEvent
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomSummary
+import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import org.junit.Test
 
 class RoomListRoomSummaryFactoryTest {
@@ -36,6 +47,55 @@ class RoomListRoomSummaryFactoryTest {
         factory.create(aRoomSummary(info = aRoomInfo(isDm = false, activeMembersCount = 3)))
 
         assertThat(formatter.lastIsDmRoom).isFalse()
+    }
+
+    @Test
+    fun `sent image and received video previews carry their media types and sender status`() {
+        val factory = aRoomListRoomSummaryFactory()
+        val source = MediaSource("mxc://example.com/media")
+        val image = aMessageContent(messageType = ImageMessageType("image.jpg", null, null, source, null))
+        val video = aMessageContent(messageType = VideoMessageType("video.mp4", null, null, source, null))
+
+        val sent = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(image, isOwn = true)))
+        val received = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(video, isOwn = false)))
+
+        assertThat((sent.latestEvent as LatestEvent.Synced).isOwnMessage).isTrue()
+        assertThat(sent.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.IMAGE)
+        assertThat((received.latestEvent as LatestEvent.Synced).isOwnMessage).isFalse()
+        assertThat(received.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.VIDEO)
+    }
+
+    @Test
+    fun `sending gallery previews carry one icon per visual media type`() {
+        val factory = aRoomListRoomSummaryFactory()
+        val source = MediaSource("mxc://example.com/media")
+        val image = GalleryItemType.Image(ImageMessageType("image.jpg", null, null, source, null))
+        val video = GalleryItemType.Video(VideoMessageType("video.mp4", null, null, source, null))
+        val content = aMessageContent(messageType = GalleryMessageType("Weekend highlights", null, listOf(video, image, image)))
+
+        val room = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aLocalLatestEvent(content, isSending = true)))
+
+        assertThat(room.latestEvent).isInstanceOf(LatestEvent.Sending::class.java)
+        assertThat(room.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.IMAGE, LatestEvent.MediaType.VIDEO).inOrder()
+    }
+
+    @Test
+    fun `galleries containing only files have no image or video icon`() {
+        val source = MediaSource("mxc://example.com/media")
+        val file = GalleryItemType.File(FileMessageType("document.pdf", null, null, source, null))
+        val content = aMessageContent(messageType = GalleryMessageType("Documents", null, listOf(file)))
+        val room = aRoomListRoomSummaryFactory().create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(content)))
+
+        assertThat(room.latestEvent.mediaTypes).isEmpty()
+    }
+
+    @Test
+    fun `own events without message content have no send or media icons`() {
+        val event = aRemoteLatestEvent(UnknownContent, isOwn = true)
+        val room = aRoomListRoomSummaryFactory().create(aRoomSummary(info = aRoomInfo(), latestEventValue = event))
+
+        assertThat((room.latestEvent as LatestEvent.Synced).isOwnMessage).isFalse()
+        assertThat(room.latestEvent.mediaTypes).isEmpty()
     }
 }
 

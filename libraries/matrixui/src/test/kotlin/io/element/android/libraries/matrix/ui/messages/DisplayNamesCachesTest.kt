@@ -27,11 +27,13 @@ class DisplayNamesCachesTest {
         val alice = UserId("@alice:server.org")
         val bob = UserId("@bob:server.org")
         val carol = UserId("@carol:server.org")
+        val dave = UserId("@dave:server.org")
         cache.replace(
             listOf(
                 aRoomMember(userId = alice, displayName = "Alice"),
                 aRoomMember(userId = bob, displayName = "Bob", isNameAmbiguous = true),
                 aRoomMember(userId = carol, displayName = null),
+                aRoomMember(userId = dave, displayName = dave.value),
             )
         )
         assertThat(cache.displayNames.value).containsExactly(
@@ -40,6 +42,8 @@ class DisplayNamesCachesTest {
             bob,
             "Bob (@bob:server.org)",
         )
+        assertThat(cache.getDisplayName(carol)).isNull()
+        assertThat(cache.getDisplayName(dave)).isNull()
     }
 
     @Test

@@ -19,16 +19,18 @@ interface RoomLatestEventFormatter {
      *
      * @param latestEvent the local event to describe.
      * @param isDmRoom whether the room is a direct message, which lets the sender name be left out.
+     * @param showIcons whether the caller shows send status and media icons alongside the text.
      * @return the preview text, or `null` when this kind of event should not be previewed.
      */
-    fun format(latestEvent: LatestEventValue.Local, isDmRoom: Boolean): CharSequence?
+    fun format(latestEvent: LatestEventValue.Local, isDmRoom: Boolean, showIcons: Boolean = false): CharSequence?
 
     /**
      * Formats an event that has been received from the server.
      *
      * @param latestEvent the remote event to describe.
      * @param isDmRoom whether the room is a direct message, which lets the sender name be left out.
+     * @param showIcons whether the caller shows send status and media icons alongside the text.
      * @return the preview text, or `null` when this kind of event should not be previewed.
      */
-    fun format(latestEvent: LatestEventValue.Remote, isDmRoom: Boolean): CharSequence?
+    fun format(latestEvent: LatestEventValue.Remote, isDmRoom: Boolean, showIcons: Boolean = false): CharSequence?
 }

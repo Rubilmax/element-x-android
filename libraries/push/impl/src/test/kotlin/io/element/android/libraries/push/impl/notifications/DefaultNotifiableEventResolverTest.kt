@@ -18,6 +18,8 @@ import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
 import io.element.android.libraries.matrix.api.notification.RtcNotificationType
+import io.element.android.libraries.matrix.api.permalink.PermalinkData
+import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
@@ -42,6 +44,7 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.matrix.test.A_SPACE_NAME
 import io.element.android.libraries.matrix.test.A_TIMESTAMP
+import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_NAME_2
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -377,14 +380,18 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
     }
 
     @Test
-    fun `resolve event message notice`() = runTest {
+    fun `resolve event message notice with a named mention`() = runTest {
         val sut = createDefaultNotifiableEventResolver(
+            permalinkParser = FakePermalinkParser(result = { PermalinkData.UserLink(A_USER_ID) }),
             notificationResult = Result.success(
                 mapOf(
                     AN_EVENT_ID to Result.success(aNotificationData(
                         content = NotificationContent.MessageLike.RoomMessage(
                             senderId = A_USER_ID_2,
-                            messageType = NoticeMessageType("Notice", null),
+                            messageType = NoticeMessageType(
+                                body = "Notice for $A_USER_ID",
+                                formatted = FormattedBody(MessageFormat.HTML, "Notice for <a href='https://matrix.to/#/$A_USER_ID'>@Alice Smith</a>"),
+                            ),
                         ),
                     ))
                 )
@@ -393,7 +400,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "Notice")
+            aNotifiableMessageEvent(body = "Notice for @Alice Smith")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }
@@ -1079,6 +1086,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
     }
 
     private fun createDefaultNotifiableEventResolver(
+        permalinkParser: PermalinkParser = FakePermalinkParser(),
         notificationService: FakeNotificationService? = FakeNotificationService(),
         notificationResult: Result<Map<EventId, Result<NotificationData>>> = Result.success(emptyMap()),
         callNotificationEventResolver: FakeCallNotificationEventResolver = FakeCallNotificationEventResolver(),
@@ -1101,7 +1109,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
             matrixClientProvider = matrixClientProvider,
             notificationMediaRepoFactory = notificationMediaRepoFactory,
             context = context,
-            permalinkParser = FakePermalinkParser(),
+            permalinkParser = permalinkParser,
             callNotificationEventResolver = callNotificationEventResolver,
             fallbackNotificationFactory = FallbackNotificationFactory(
                 clock = FakeSystemClock(),

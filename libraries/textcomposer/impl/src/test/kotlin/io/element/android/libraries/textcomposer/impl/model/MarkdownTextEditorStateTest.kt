@@ -245,6 +245,20 @@ class MarkdownTextEditorStateTest : RobolectricTest() {
     }
 
     @Test
+    fun `getMessageMarkdown - selected contact name is saved as the link label`() {
+        val userId = UserId("@alice:matrix.org")
+        val state = aMarkdownTextEditorState(initialText = "@al", initialFocus = true).apply {
+            currentSuggestion = Suggestion(start = 0, end = 3, type = SuggestionType.Mention, text = "al")
+        }
+        val contact = ResolvedSuggestion.Member(aRoomMember(userId, displayName = "Alice [Work]"))
+        state.insertSuggestion(contact, aMentionSpanProvider())
+
+        val linkBuilder = FakePermalinkBuilder(permalinkForUserLambda = { Result.success("https://matrix.to/#/$it") })
+        assertThat(state.getMessageMarkdown(linkBuilder)).isEqualTo("""[@Alice \[Work\]](https://matrix.to/#/$userId) """)
+        assertThat(state.getMentions()).containsExactly(IntentionalMention.User(userId))
+    }
+
+    @Test
     fun `getMessageMarkdown - when there are MentionSpans returns the same text with links to the mentions`() {
         val text = "No mentions here"
         val permalinkBuilder = FakePermalinkBuilder(

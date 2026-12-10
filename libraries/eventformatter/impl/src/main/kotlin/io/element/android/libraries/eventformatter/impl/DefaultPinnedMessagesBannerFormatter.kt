@@ -72,7 +72,7 @@ class DefaultPinnedMessagesBannerFormatter(
         return when (val messageType: MessageType = messageContent.type) {
             is EmoteMessageType -> {
                 val senderDisambiguatedDisplayName = event.senderProfile.getDisambiguatedDisplayName(event.sender)
-                "* $senderDisambiguatedDisplayName ${messageType.body}"
+                "* $senderDisambiguatedDisplayName ${messageType.toPlainText(permalinkParser)}"
             }
             is TextMessageType -> {
                 messageType.toPlainText(permalinkParser)
@@ -106,10 +106,10 @@ class DefaultPinnedMessagesBannerFormatter(
                 messageType.body
             }
             is GalleryMessageType -> {
-                messageType.body.prefixWith(CommonStrings.common_gallery)
+                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_gallery)
             }
             is NoticeMessageType -> {
-                messageType.body
+                messageType.toPlainText(permalinkParser)
             }
         }
     }

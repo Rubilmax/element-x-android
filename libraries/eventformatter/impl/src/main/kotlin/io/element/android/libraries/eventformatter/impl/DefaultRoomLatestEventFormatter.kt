@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.eventformatter.impl
 
+import androidx.annotation.StringRes
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.extensions.DEFAULT_SAFE_LENGTH
 import io.element.android.libraries.di.SessionScope
@@ -30,6 +31,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LiveLocationC
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -49,6 +51,8 @@ import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
 
+private val standaloneMediaLink = Regex("(?:https?|mxc)://\\S+", RegexOption.IGNORE_CASE)
+
 @ContributesBinding(SessionScope::class)
 class DefaultRoomLatestEventFormatter(
     private val sp: StringProvider,
@@ -61,23 +65,27 @@ class DefaultRoomLatestEventFormatter(
     override fun format(
         latestEvent: LatestEventValue.Local,
         isDmRoom: Boolean,
+        showIcons: Boolean,
     ): CharSequence? = formatContent(
         content = latestEvent.content,
         isDmRoom = isDmRoom,
         isOutgoing = true,
         senderId = latestEvent.senderId,
-        senderDisambiguatedDisplayName = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId)
+        senderDisambiguatedDisplayName = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
+        showIcons = showIcons,
     )
 
     override fun format(
         latestEvent: LatestEventValue.Remote,
         isDmRoom: Boolean,
+        showIcons: Boolean,
     ): CharSequence? = formatContent(
         content = latestEvent.content,
         isDmRoom = isDmRoom,
         isOutgoing = latestEvent.isOwn,
         senderId = latestEvent.senderId,
-        senderDisambiguatedDisplayName = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId)
+        senderDisambiguatedDisplayName = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
+        showIcons = showIcons,
     )
 
     private fun formatContent(
@@ -85,10 +93,11 @@ class DefaultRoomLatestEventFormatter(
         isDmRoom: Boolean,
         isOutgoing: Boolean,
         senderId: UserId,
-        senderDisambiguatedDisplayName: String
+        senderDisambiguatedDisplayName: String,
+        showIcons: Boolean,
     ): CharSequence? {
         return when (content) {
-            is MessageContent -> content.process(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
+            is MessageContent -> content.process(senderDisambiguatedDisplayName, isDmRoom, isOutgoing, showIcons)
             is RedactedContent -> {
                 val message = sp.getString(CommonStrings.common_message_removed)
                 message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
@@ -130,21 +139,22 @@ class DefaultRoomLatestEventFormatter(
     private fun MessageContent.process(
         senderDisambiguatedDisplayName: String,
         isDmRoom: Boolean,
-        isOutgoing: Boolean
+        isOutgoing: Boolean,
+        showIcons: Boolean,
     ): CharSequence {
         val message = when (val messageType: MessageType = type) {
             // Doesn't need a prefix
             is EmoteMessageType -> {
-                return "* ${senderDisambiguatedDisplayName.bidiIsolate()} ${messageType.body}"
+                return "* ${senderDisambiguatedDisplayName.bidiIsolate()} ${messageType.toPlainText(permalinkParser)}"
             }
             is TextMessageType -> {
                 messageType.toPlainText(permalinkParser)
             }
             is VideoMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_video))
+                messageType.formatMedia(CommonStrings.common_video, showIcons)
             }
             is ImageMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_image))
+                messageType.formatMedia(CommonStrings.common_image, showIcons)
             }
             is StickerMessageType -> {
                 messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_sticker))
@@ -169,13 +179,20 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body
             }
             is GalleryMessageType -> {
-                messageType.body.prefixWith(sp.getString(CommonStrings.common_gallery))
+                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_gallery))
             }
             is NoticeMessageType -> {
-                messageType.body
+                messageType.toPlainText(permalinkParser)
             }
         }
-        return message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
+        return if (isOutgoing && showIcons) message else message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
+    }
+
+    private fun MessageTypeWithAttachment.formatMedia(@StringRes labelRes: Int, showIcons: Boolean): CharSequence {
+        if (!showIcons) return toPlainText(permalinkParser).prefixWith(sp.getString(labelRes))
+
+        val caption = toPlainText(permalinkParser, default = "").trim()
+        return caption.takeUnless { it.isEmpty() || standaloneMediaLink.matches(it) } ?: sp.getString(labelRes)
     }
 
     private fun CharSequence.prefixIfNeeded(
