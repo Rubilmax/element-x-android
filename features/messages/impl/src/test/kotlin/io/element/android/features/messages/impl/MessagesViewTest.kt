@@ -228,7 +228,7 @@ class MessagesViewTest : RobolectricTest() {
 
         onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
 
-        eventsRecorder.assertSingle(MessagesEvent.ToggleReaction("❤️", timelineItem.eventOrTransactionId))
+        eventsRecorder.assertSingle(MessagesEvent.ToggleReaction("❤️", timelineItem.eventOrTransactionId, countTowardsRanking = false))
     }
 
     @Test

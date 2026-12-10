@@ -16,5 +16,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransa
 sealed interface PinnedMessagesListEvent {
     data class HandleAction(val action: TimelineItemAction, val event: TimelineItem.Event) : PinnedMessagesListEvent
     data class OpenThread(val threadRootId: ThreadId) : PinnedMessagesListEvent
-    data class ToggleReaction(val emoji: String, val eventOrTransactionId: EventOrTransactionId) : PinnedMessagesListEvent
+    data class ToggleReaction(
+        val emoji: String,
+        val eventOrTransactionId: EventOrTransactionId,
+        val countTowardsRanking: Boolean = true,
+    ) : PinnedMessagesListEvent
 }

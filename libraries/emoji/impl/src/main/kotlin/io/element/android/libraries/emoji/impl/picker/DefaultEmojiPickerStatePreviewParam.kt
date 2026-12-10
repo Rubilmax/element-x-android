@@ -15,6 +15,7 @@ import io.element.android.emojibasebindings.EmojibaseCategory
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.SearchBarResultState
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
+import io.element.android.libraries.emoji.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -30,6 +31,15 @@ internal class DefaultEmojiPickerStatePreviewParam : PreviewParameterProvider<De
                 searchQuery = "smile",
                 searchResults = SearchBarResultState.Results(emojiList())
             ),
+            aDefaultEmojiPickerState().let { state ->
+                val history = EmojiCategory(
+                    titleId = R.string.emoji_picker_category_recent,
+                    icon = IconSource.Resource(io.element.android.compound.R.drawable.ic_compound_history),
+                    emojis = emojiList(),
+                    showHeading = true,
+                )
+                state.copy(categories = (listOf(history) + state.categories).toImmutableList())
+            },
         )
 }
 

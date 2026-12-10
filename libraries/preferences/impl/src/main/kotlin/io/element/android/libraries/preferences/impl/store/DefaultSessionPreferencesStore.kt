@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.element.android.libraries.androidutils.file.safeDelete
@@ -26,13 +27,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
 class DefaultSessionPreferencesStore(
     context: Context,
     sessionId: SessionId,
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
+    private val clock: Clock = Clock.System,
 ) : SessionPreferencesStore {
     companion object {
+        private const val REACTION_ORDER_PREFIX = "reactionOrder:"
+
         fun storeFile(context: Context, sessionId: SessionId): File {
             val hashedUserId = sessionId.value.hash().take(16)
             return context.preferencesDataStoreFile("session_${hashedUserId}_preferences")
@@ -47,6 +54,7 @@ class DefaultSessionPreferencesStore(
     private val skipSessionVerification = booleanPreferencesKey("skipSessionVerification")
     private val compressImages = booleanPreferencesKey("compressMedia")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
+    private val lastReactionUseKey = longPreferencesKey("lastReactionUse")
 
     private val dataStoreFile = storeFile(context, sessionId)
     private val store = PreferenceDataStoreFactory.create(
@@ -93,6 +101,57 @@ class DefaultSessionPreferencesStore(
     override suspend fun setVideoCompressionPreset(preset: VideoCompressionPreset) = update(compressMediaPreset, preset.name)
     override fun getVideoCompressionPreset(): Flow<VideoCompressionPreset> = get(compressMediaPreset) { VideoCompressionPreset.STANDARD.name }
         .map { tryOrNull { VideoCompressionPreset.valueOf(it) } ?: VideoCompressionPreset.STANDARD }
+
+    override suspend fun recordReaction(emoji: String, countTowardsRanking: Boolean) {
+        val orderKey = reactionOrderKey(emoji)
+        val now = clock.now().toEpochMilliseconds()
+        store.edit { prefs ->
+            if (!countTowardsRanking) {
+                if (prefs[orderKey] == null) prefs[orderKey] = 0L
+                return@edit
+            }
+            val historyKey = reactionHistoryKey(emoji)
+            val cutoff = now - 30.days.inWholeMilliseconds
+            val recent = prefs[historyKey].reactionTimestamps().filter { it > cutoff }
+            prefs[historyKey] = (recent + now).joinToString(",")
+
+            val order = (prefs[lastReactionUseKey] ?: 0L) + 1
+            prefs[orderKey] = order
+            prefs[lastReactionUseKey] = order
+        }
+    }
+
+    override fun getFrequentReactions(): Flow<List<String>> = rankedReactions(3.days, includeOlderReactions = false)
+
+    override fun getReactionHistory(): Flow<List<String>> = rankedReactions(30.days, includeOlderReactions = true)
+
+    private fun rankedReactions(window: Duration, includeOlderReactions: Boolean): Flow<List<String>> = store.data.map { prefs ->
+        val now = clock.now().toEpochMilliseconds()
+        val cutoff = now - window.inWholeMilliseconds
+        prefs.asMap().keys.asSequence()
+            .filter { it.name.startsWith(REACTION_ORDER_PREFIX) }
+            .map { it.name.removePrefix(REACTION_ORDER_PREFIX) }
+            .map { emoji ->
+                val count = prefs[reactionHistoryKey(emoji)].reactionTimestamps().count { it > cutoff && it <= now }
+                RankedReaction(emoji, count, prefs[reactionOrderKey(emoji)] ?: 0L)
+            }
+            .filter { includeOlderReactions || it.count > 0 }
+            .sortedWith(
+                compareByDescending<RankedReaction> { it.count }
+                    .thenByDescending { it.order }
+                    .thenBy { it.emoji }
+            )
+            .map { it.emoji }
+            .toList()
+    }
+
+    private fun reactionHistoryKey(emoji: String) = stringPreferencesKey("reactionHistory:$emoji")
+
+    private fun reactionOrderKey(emoji: String) = longPreferencesKey("$REACTION_ORDER_PREFIX$emoji")
+
+    private fun String?.reactionTimestamps(): List<Long> = this?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+
+    private data class RankedReaction(val emoji: String, val count: Int, val order: Long)
 
     override suspend fun clear() {
         dataStoreFile.safeDelete()
