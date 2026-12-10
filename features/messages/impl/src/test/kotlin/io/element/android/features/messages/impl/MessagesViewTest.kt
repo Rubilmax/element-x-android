@@ -10,6 +10,7 @@
 
 package io.element.android.features.messages.impl
 
+import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -181,6 +183,7 @@ class MessagesViewTest : RobolectricTest() {
         )
         // Cannot perform click on "Text", it's not detected. Use tag instead
         onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
         callback.assertSuccess()
     }
 
@@ -208,7 +211,41 @@ class MessagesViewTest : RobolectricTest() {
         )
         // Cannot perform click on "Text", it's not detected. Use tag instead
         onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
         callback.assertSuccess()
+    }
+
+    @Test
+    fun `double tapping a message toggles a heart reaction`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>()
+        val timelineItem = aTimelineItemEvent(canBeRepliedTo = true)
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(timelineItems = persistentListOf(timelineItem)),
+                eventSink = eventsRecorder,
+            ),
+        )
+
+        onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
+
+        eventsRecorder.assertSingle(MessagesEvent.ToggleReaction("❤️", timelineItem.eventOrTransactionId))
+    }
+
+    @Test
+    fun `double tapping a message without reaction permission emits no reaction`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(
+                    timelineItems = persistentListOf(aTimelineItemEvent()),
+                    timelineRoomInfo = aTimelineRoomInfo(userHasPermissionToSendReaction = false),
+                ),
+                eventSink = eventsRecorder,
+            ),
+            onEventClick = { _, _ -> false },
+        )
+
+        onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
     }
 
     @Test
