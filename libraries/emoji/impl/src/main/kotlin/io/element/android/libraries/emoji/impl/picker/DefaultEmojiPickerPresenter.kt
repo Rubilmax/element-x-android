@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.emoji.impl.picker
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,11 +45,12 @@ class DefaultEmojiPickerPresenter(
     private val emojibaseProvider: EmojibaseProvider,
     @Assisted private val getRecentEmojis: GetRecentEmojis,
     private val coroutineDispatchers: CoroutineDispatchers,
+    @Assisted @StringRes private val historyTitleId: Int? = null,
 ) : EmojiPickerPresenter {
     @AssistedFactory
     @ContributesBinding(SessionScope::class)
     interface Factory : EmojiPickerPresenter.Factory {
-        override fun create(getRecentEmojis: GetRecentEmojis): DefaultEmojiPickerPresenter
+        override fun create(getRecentEmojis: GetRecentEmojis, historyTitleId: Int?): DefaultEmojiPickerPresenter
     }
 
     @Composable
@@ -70,16 +72,24 @@ class DefaultEmojiPickerPresenter(
                         emojis = emojis,
                     )
                 }
-                val recentEmojis = recentEmojiUnicodes
-                    .mapNotNull { unicode -> store.allEmojis.find { it.unicode == unicode } }
-                    .toImmutableList()
-                val categories = if (recentEmojis.isEmpty()) {
+                val categories = if (recentEmojiUnicodes.isEmpty()) {
                     baseCategories.toImmutableList()
                 } else {
+                    val emojisByUnicode = store.allEmojis.associateBy { it.unicode }
                     val recentCategory = EmojiCategory(
-                        titleId = R.string.emoji_picker_category_recent,
+                        titleId = historyTitleId ?: R.string.emoji_picker_category_recent,
                         icon = IconSource.Resource(io.element.android.compound.R.drawable.ic_compound_history),
-                        emojis = recentEmojis,
+                        showHeading = historyTitleId != null,
+                        emojis = recentEmojiUnicodes.map { unicode ->
+                            emojisByUnicode[unicode] ?: Emoji(
+                                hexcode = "",
+                                label = unicode,
+                                tags = null,
+                                shortcodes = persistentListOf(),
+                                unicode = unicode,
+                                skins = null,
+                            )
+                        }.toImmutableList(),
                     )
                     (listOf(recentCategory) + baseCategories).toImmutableList()
                 }

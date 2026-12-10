@@ -33,6 +33,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.link.LinkEvent
 import io.element.android.features.messages.impl.link.LinkView
 import io.element.android.features.messages.impl.timeline.ComposeLocalTimelineEventRendererConfig
+import io.element.android.features.messages.impl.timeline.DOUBLE_TAP_REACTION
 import io.element.android.features.messages.impl.timeline.ProvideTimelineEventRendererConfig
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
@@ -221,6 +222,10 @@ private fun PinnedMessagesListLoaded(
         state.eventSink(PinnedMessagesListEvent.ToggleReaction(emoji, event.eventOrTransactionId))
     }
 
+    fun onDoubleTapReaction(event: TimelineItem.Event) {
+        state.eventSink(PinnedMessagesListEvent.ToggleReaction(DOUBLE_TAP_REACTION, event.eventOrTransactionId, countTowardsRanking = false))
+    }
+
     fun onReactionLongClick(emoji: String, event: TimelineItem.Event) {
         event.eventId?.let { eventId ->
             state.reactionSummaryState.eventSink(ReactionSummaryEvent.ShowReactionSummary(eventId, event.reactionsState.reactions, emoji))
@@ -280,6 +285,7 @@ private fun PinnedMessagesListLoaded(
                     displayThreadSummaries = displayThreadSummaries,
                     inReplyToClick = {},
                     onReactionClick = ::onReactionClick,
+                    onDoubleTapReaction = ::onDoubleTapReaction,
                     onReactionLongClick = ::onReactionLongClick,
                     onMoreReactionsClick = ::onMoreReactionsClick,
                     onReadReceiptClick = {},

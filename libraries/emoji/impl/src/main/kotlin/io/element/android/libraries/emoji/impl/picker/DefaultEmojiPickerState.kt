@@ -32,4 +32,5 @@ internal data class EmojiCategory(
     @StringRes val titleId: Int,
     val icon: IconSource,
     val emojis: ImmutableList<Emoji>,
+    val showHeading: Boolean = false,
 )

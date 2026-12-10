@@ -16,6 +16,7 @@ import io.element.android.emojibasebindings.EmojibaseCategory
 import io.element.android.libraries.designsystem.theme.components.SearchBarResultState
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
+import io.element.android.libraries.emoji.impl.R
 import io.element.android.libraries.emoji.impl.fixtures.FakeEmojibaseProvider
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.robolectric.RobolectricTest
@@ -61,6 +62,18 @@ class EmojiPickerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `reaction history is the first category and keeps the supplied ranking and Unicode`() = runTest {
+        createPresenter(
+            getRecentEmojis = GetRecentEmojis { Result.success(persistentListOf("👍️", "😊", "❤️")) },
+            historyTitleId = R.string.emoji_picker_category_recent,
+        ).test {
+            val history = awaitStoreLoaded().categories.first()
+            assertThat(history.showHeading).isTrue()
+            assertThat(history.emojis.map { it.unicode }).containsExactly("👍️", "😊", "❤️").inOrder()
+        }
+    }
+
+    @Test
     fun `ToggleSearchActive toggles the search state`() = runTest {
         createPresenter().test {
             val initialState = awaitStoreLoaded()
@@ -97,10 +110,12 @@ class EmojiPickerPresenterTest : RobolectricTest() {
     private fun TestScope.createPresenter(
         categories: ImmutableList<Pair<EmojibaseCategory, ImmutableList<Emoji>>> = persistentListOf(emojiCategory()),
         getRecentEmojis: GetRecentEmojis = GetRecentEmojis { Result.success(persistentListOf()) },
+        historyTitleId: Int? = null,
     ) = DefaultEmojiPickerPresenter(
         emojibaseProvider = FakeEmojibaseProvider(emojis = categories.toMap()),
         getRecentEmojis = getRecentEmojis,
         coroutineDispatchers = testCoroutineDispatchers(),
+        historyTitleId = historyTitleId,
     )
 
     private fun emojiCategory(

@@ -16,20 +16,30 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
+import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.flow.first
 
 @Inject
 class CustomReactionPresenter(
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
-    getRecentEmojis: GetRecentEmojis,
+    sessionPreferencesStore: SessionPreferencesStore,
 ) : Presenter<CustomReactionState> {
-    private val emojiPickerPresenter = emojiPickerPresenterFactory.create(getRecentEmojis)
+    private val emojiPickerPresenter = emojiPickerPresenterFactory.create(
+        getRecentEmojis = GetRecentEmojis {
+            runCatchingExceptions { sessionPreferencesStore.getReactionHistory().first().toImmutableList() }
+        },
+        historyTitleId = CommonStrings.common_frequently_used,
+    )
+
     @Composable
     override fun present(): CustomReactionState {
         var internalTarget by remember { mutableStateOf<InternalTarget>(InternalTarget.None) }
-        val emojiPickerState = emojiPickerPresenter.present()
 
         fun handleEvent(event: CustomReactionEvent) {
             when (event) {
@@ -44,13 +54,16 @@ class CustomReactionPresenter(
 
         val computedTarget = when (val target = internalTarget) {
             InternalTarget.None -> CustomReactionState.Target.None
-            is InternalTarget.Showing -> if (emojiPickerState.isReady) {
-                CustomReactionState.Target.Success(
-                    event = target.event,
-                    emojiPickerState = emojiPickerState,
-                )
-            } else {
-                CustomReactionState.Target.Loading(target.event)
+            is InternalTarget.Showing -> {
+                val emojiPickerState = emojiPickerPresenter.present()
+                if (emojiPickerState.isReady) {
+                    CustomReactionState.Target.Success(
+                        event = target.event,
+                        emojiPickerState = emojiPickerState,
+                    )
+                } else {
+                    CustomReactionState.Target.Loading(target.event)
+                }
             }
         }
 

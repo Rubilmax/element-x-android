@@ -12,6 +12,8 @@ import io.element.android.libraries.preferences.api.store.SessionPreferencesStor
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 class InMemorySessionPreferencesStore(
     isSharePresenceEnabled: Boolean = true,
@@ -31,6 +33,7 @@ class InMemorySessionPreferencesStore(
     private val isSessionVerificationSkipped = MutableStateFlow(isSessionVerificationSkipped)
     private val doesCompressMedia = MutableStateFlow(doesCompressMedia)
     private val videoCompressionPreset = MutableStateFlow(videoCompressionPreset)
+    private val reactionCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     var clearCallCount = 0
         private set
 
@@ -84,8 +87,30 @@ class InMemorySessionPreferencesStore(
         return videoCompressionPreset
     }
 
+    override suspend fun recordReaction(emoji: String, countTowardsRanking: Boolean) {
+        reactionCounts.update { counts ->
+            if (countTowardsRanking) {
+                val count = (counts[emoji] ?: 0) + 1
+                mapOf(emoji to count) + (counts - emoji)
+            } else if (emoji !in counts) {
+                counts + (emoji to 0)
+            } else {
+                counts
+            }
+        }
+    }
+
+    override fun getFrequentReactions(): Flow<List<String>> = reactionCounts.map { counts ->
+        counts.entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key }
+    }
+
+    override fun getReactionHistory(): Flow<List<String>> = reactionCounts.map { counts ->
+        counts.entries.sortedByDescending { it.value }.map { it.key }
+    }
+
     override suspend fun clear() {
         clearCallCount++
         isSendPublicReadReceiptsEnabled.tryEmit(true)
+        reactionCounts.value = emptyMap()
     }
 }

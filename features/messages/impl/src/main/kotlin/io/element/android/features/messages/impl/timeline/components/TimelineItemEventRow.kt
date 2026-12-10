@@ -198,6 +198,7 @@ fun TimelineItemEventRow(
     onSwipeToReply: () -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit = { contentModifier, onContentLayoutChange ->
         // Only pass down a custom clickable lambda if the content can be clicked separately
@@ -257,6 +258,8 @@ fun TimelineItemEventRow(
     }
 
     val canReply = timelineRoomInfo.userHasPermissionToSendMessage && event.canBeRepliedTo
+    val canReact = !selectionData.isSelectionModeActive && timelineRoomInfo.userHasPermissionToSendReaction && event.content.canReact()
+    val onDoubleClick = onDoubleTapReaction.takeIf { canReact }?.let { onReact -> { onReact(event) } }
     val accessibilityActions = rememberTimelineItemAccessibilityActions(
         isEnabled = !isSelectionToggle,
         canReply = canReply,
@@ -299,6 +302,7 @@ fun TimelineItemEventRow(
                         inReplyToClick = ::inReplyToClick,
                         onUserDataClick = ::onUserDataClick,
                         onReactionClick = { emoji -> onReactionClick(emoji, event) },
+                        onDoubleClick = onDoubleClick,
                         onReactionLongClick = { emoji -> onReactionLongClick(emoji, event) },
                         onMoreReactionsClick = { onMoreReactionsClick(event) },
                         modifier = Modifier
@@ -336,6 +340,7 @@ fun TimelineItemEventRow(
                 inReplyToClick = ::inReplyToClick,
                 onUserDataClick = ::onUserDataClick,
                 onReactionClick = { emoji -> onReactionClick(emoji, event) },
+                onDoubleClick = onDoubleClick,
                 onReactionLongClick = { emoji -> onReactionLongClick(emoji, event) },
                 onMoreReactionsClick = { onMoreReactionsClick(event) },
                 eventSink = eventSink,
@@ -542,6 +547,7 @@ private fun TimelineItemEventRowContent(
     inReplyToClick: () -> Unit,
     onUserDataClick: () -> Unit,
     onReactionClick: (emoji: String) -> Unit,
+    onDoubleClick: (() -> Unit)?,
     onReactionLongClick: (emoji: String) -> Unit,
     onMoreReactionsClick: (event: TimelineItem.Event) -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
@@ -606,12 +612,6 @@ private fun TimelineItemEventRowContent(
             background to border
         }
 
-        val canReact = !selectionData.isSelectionModeActive && timelineRoomInfo.userHasPermissionToSendReaction && event.content.canReact()
-        val onDoubleClick = if (canReact) {
-            { onReactionClick("❤️") }
-        } else {
-            null
-        }
         MessageEventBubble(
             modifier = Modifier.layoutId(EventRowLayoutId.Message),
             state = bubbleState,

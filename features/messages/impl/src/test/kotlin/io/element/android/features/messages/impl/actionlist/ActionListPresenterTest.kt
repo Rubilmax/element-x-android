@@ -30,7 +30,6 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVoiceContent
 import io.element.android.features.poll.api.pollcontent.aPollAnswerItemList
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
-import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -46,10 +45,10 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -1548,45 +1547,34 @@ class ActionListPresenterTest {
     }
 
     @Test
-    fun `present - recentEmojis merges suggested and recent emojis`() = runTest {
-        val suggestedEmojis = persistentListOf("👍️", "👎️", "🔥", "❤️", "👏")
-        val otherEmojis = (0..100).map { it.toString() }
-
+    fun `present - frequently used reactions fill the first five slots before defaults`() = runTest {
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
+        sessionPreferencesStore.recordReaction("👍")
+        sessionPreferencesStore.recordReaction("🚀")
         val presenter = createActionListPresenter(
             isDeveloperModeEnabled = false,
-            recentEmojis = GetRecentEmojis { Result.success((listOf("👍️", ":)", "❤️") + otherEmojis).toImmutableList()) },
+            sessionPreferencesStore = sessionPreferencesStore,
         )
         presenter.test {
             val initialState = awaitItem()
-            val messageEvent = aMessageEvent(
-                eventId = null,
-                transactionId = A_TRANSACTION_ID,
-                isMine = true,
-                isEditable = false,
-                content = aTimelineItemVoiceContent(
-                    caption = null,
-                ),
+            val openMenu = ActionListEvent.ComputeForMessage(
+                event = aMessageEvent(),
+                userEventPermissions = aUserEventPermissions(canSendReaction = true),
             )
+            initialState.eventSink(openMenu)
+            val firstMenu = awaitItem()
+            assertThat((firstMenu.target as ActionListState.Target.Success).recentEmojis)
+                .containsExactly("🚀", "👍", "👎️", "🔥", "❤️")
+                .inOrder()
 
-            initialState.eventSink.invoke(
-                ActionListEvent.ComputeForMessage(
-                    event = messageEvent,
-                    userEventPermissions = aUserEventPermissions(
-                        canRedactOwn = true,
-                        canRedactOther = false,
-                        canSendMessage = true,
-                        canSendReaction = true,
-                        canPinUnpin = true
-                    )
-                )
-            )
-            val successState = awaitItem()
-            assertThat(successState.target).isInstanceOf(ActionListState.Target.Success::class.java)
+            firstMenu.eventSink(ActionListEvent.Clear)
+            assertThat(awaitItem().target).isEqualTo(ActionListState.Target.None)
 
-            // Check items are deduplicated between suggested and recent emojis and we take at most 100 items
-            val expectedEmojis = (suggestedEmojis + persistentListOf(":)") + otherEmojis).take(100)
-            assertThat((successState.target as ActionListState.Target.Success).recentEmojis)
-                .isEqualTo(expectedEmojis)
+            listOf("🙌", "🎉", "👀", "😂", "🚀").forEach { sessionPreferencesStore.recordReaction(it) }
+            initialState.eventSink(openMenu)
+            assertThat((awaitItem().target as ActionListState.Target.Success).recentEmojis)
+                .containsExactly("🚀", "😂", "👀", "🎉", "🙌")
+                .inOrder()
         }
     }
 }
@@ -1596,7 +1584,7 @@ private fun createActionListPresenter(
     room: BaseRoom = FakeBaseRoom(),
     timelineMode: Timeline.Mode = Timeline.Mode.Live,
     featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
-    recentEmojis: GetRecentEmojis = GetRecentEmojis { Result.success(persistentListOf()) },
+    sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
 ): ActionListPresenter {
     val preferencesStore = InMemoryAppPreferencesStore(isDeveloperModeEnabled = isDeveloperModeEnabled)
     return DefaultActionListPresenter(
@@ -1607,6 +1595,6 @@ private fun createActionListPresenter(
         dateFormatter = FakeDateFormatter(),
         timelineMode = timelineMode,
         featureFlagService = featureFlagService,
-        getRecentEmojis = recentEmojis,
+        sessionPreferencesStore = sessionPreferencesStore,
     )
 }
