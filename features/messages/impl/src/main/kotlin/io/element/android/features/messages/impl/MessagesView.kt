@@ -106,6 +106,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStateEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.model.event.canReact
 import io.element.android.features.messages.impl.timeline.selectedCount
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogView
 import io.element.android.features.messages.impl.topbars.MessagesViewTopBar
@@ -214,27 +215,33 @@ fun MessagesView(
         state.timelineState.eventSink(TimelineEvent.ExitSelectionMode)
     }
 
-    fun onContentClick(event: TimelineItem.Event) {
-        Timber.v("onMessageClick= ${event.id}")
-        val eventId = event.eventId
-        if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
-
-        val hideKeyboard = onEventContentClick(state.timelineState.isLive, event)
-        if (hideKeyboard) {
-            localView.hideKeyboard()
-        }
-    }
-
-    fun onMessageLongClick(event: TimelineItem.Event) {
-        Timber.v("OnMessageLongClicked= ${event.id}")
+    fun openMessageMenu(event: TimelineItem.Event, startCollapsed: Boolean = false) {
         hidingKeyboard {
             state.actionListState.eventSink(
                 ActionListEvent.ComputeForMessage(
                     event = event,
                     userEventPermissions = state.userEventPermissions,
+                    startCollapsed = startCollapsed,
                 )
             )
         }
+    }
+
+    fun onContentClick(event: TimelineItem.Event) {
+        Timber.v("onMessageClick= ${event.id}")
+        val eventId = event.eventId
+        if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
+
+        if (onEventContentClick(state.timelineState.isLive, event)) {
+            localView.hideKeyboard()
+        } else if (state.userEventPermissions.canSendReaction && event.content.canReact() && !state.timelineState.isSelectionModeActive) {
+            openMessageMenu(event, startCollapsed = true)
+        }
+    }
+
+    fun onMessageLongClick(event: TimelineItem.Event) {
+        Timber.v("OnMessageLongClicked= ${event.id}")
+        openMessageMenu(event)
     }
 
     fun onActionSelected(action: TimelineItemAction, event: TimelineItem.Event) {

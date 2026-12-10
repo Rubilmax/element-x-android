@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.actionlist
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SheetValue
@@ -36,8 +38,11 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -45,9 +50,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
@@ -113,16 +123,20 @@ fun ActionListView(
     onVerifiedUserSendFailureClick: (TimelineItem.Event) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val target = state.target as? ActionListState.Target.Success ?: return
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
+        // The reaction sheet's collapsed height is determined by its content.
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val coroutineScope = rememberCoroutineScope()
-    val targetItem = (state.target as? ActionListState.Target.Success)?.event
+    val targetItem = target.event
+    var showActions by remember(target) { mutableStateOf(!target.startCollapsed) }
+    val defaultDragHandle: @Composable () -> Unit = { BottomSheetDefaults.DragHandle() }
 
     fun onItemActionClick(
         itemAction: TimelineItemAction
     ) {
-        if (targetItem == null) return
         sheetState.hide(coroutineScope) {
             state.eventSink(ActionListEvent.Clear)
             onSelectAction(itemAction, targetItem)
@@ -130,7 +144,6 @@ fun ActionListView(
     }
 
     fun onEmojiReactionClick(emoji: String) {
-        if (targetItem == null) return
         sheetState.hide(coroutineScope) {
             state.eventSink(ActionListEvent.Clear)
             onEmojiReactionClick(emoji, targetItem)
@@ -138,7 +151,6 @@ fun ActionListView(
     }
 
     fun onCustomReactionClick() {
-        if (targetItem == null) return
         sheetState.hide(coroutineScope) {
             state.eventSink(ActionListEvent.Clear)
             onCustomReactionClick(targetItem)
@@ -150,34 +162,34 @@ fun ActionListView(
     }
 
     fun onVerifiedUserSendFailureClick() {
-        if (targetItem == null) return
         sheetState.hide(coroutineScope) {
             state.eventSink(ActionListEvent.Clear)
             onVerifiedUserSendFailureClick(targetItem)
         }
     }
 
-    if (targetItem != null) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = ::onDismiss,
-            modifier = modifier,
-            scrollable = false,
-        ) {
-            ActionListViewContent(
-                state = state,
-                onActionClick = ::onItemActionClick,
-                onEmojiReactionClick = ::onEmojiReactionClick,
-                onCustomReactionClick = ::onCustomReactionClick,
-                onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .imePadding()
-            )
-        }
+    ModalBottomSheet(
+        sheetState = sheetState,
+        onDismissRequest = ::onDismiss,
+        modifier = modifier,
+        scrollable = false,
+        dragHandle = defaultDragHandle.takeUnless { target.startCollapsed },
+    ) {
+        ActionListViewContent(
+            state = state,
+            onActionClick = ::onItemActionClick,
+            onEmojiReactionClick = ::onEmojiReactionClick,
+            onCustomReactionClick = ::onCustomReactionClick,
+            onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
+            onExpand = { showActions = true }.takeUnless { showActions },
+            modifier = Modifier
+                .navigationBarsPadding()
+                .imePadding()
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionListViewContent(
     state: ActionListState,
@@ -186,6 +198,7 @@ private fun ActionListViewContent(
     onCustomReactionClick: () -> Unit,
     onVerifiedUserSendFailureClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onExpand: (() -> Unit)? = null,
 ) {
     when (val target = state.target) {
         is ActionListState.Target.Loading,
@@ -195,10 +208,44 @@ private fun ActionListViewContent(
         }
 
         is ActionListState.Target.Success -> {
-            val actions = target.actions
+            val expandOnSwipe = remember(onExpand) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (onExpand != null && source == NestedScrollSource.UserInput && available.y < 0f) {
+                            onExpand()
+                            return Offset(x = 0f, y = available.y)
+                        }
+                        return Offset.Zero
+                    }
+                }
+            }
             LazyColumn(
-                modifier = modifier.fillMaxWidth()
+                modifier = modifier
+                    .fillMaxWidth()
+                    .nestedScroll(expandOnSwipe)
+                    .then(if (target.startCollapsed) Modifier.animateContentSize() else Modifier)
             ) {
+                if (target.startCollapsed) {
+                    item {
+                        val actionLabel = stringResource(CommonStrings.common_message_actions)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (onExpand == null) {
+                                        Modifier
+                                    } else {
+                                        Modifier
+                                            .clickable(role = Role.Button, onClick = onExpand)
+                                            .semantics { contentDescription = actionLabel }
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BottomSheetDefaults.DragHandle()
+                        }
+                    }
+                }
                 item {
                     Column {
                         MessageSummary(
@@ -220,7 +267,7 @@ private fun ActionListViewContent(
                         HorizontalDivider()
                     }
                 }
-                if (target.verifiedUserSendFailure != None) {
+                if (onExpand == null && target.verifiedUserSendFailure != None) {
                     item {
                         VerifiedUserSendFailureView(
                             sendFailure = target.verifiedUserSendFailure,
@@ -242,22 +289,22 @@ private fun ActionListViewContent(
                         HorizontalDivider()
                     }
                 }
-                items(
-                    items = actions,
-                ) { action ->
-                    ListItem(
-                        onClick = {
-                            onActionClick(action)
-                        },
-                        content = {
-                            Text(text = stringResource(id = action.titleRes))
-                        },
-                        leadingContent = ListItemContent.Icon(IconSource.Resource(action.icon)),
-                        style = when {
-                            action.destructive -> ListItemStyle.Destructive
-                            else -> ListItemStyle.Default
-                        }
-                    )
+                if (onExpand == null) {
+                    items(target.actions) { action ->
+                        ListItem(
+                            onClick = {
+                                onActionClick(action)
+                            },
+                            content = {
+                                Text(text = stringResource(id = action.titleRes))
+                            },
+                            leadingContent = ListItemContent.Icon(IconSource.Resource(action.icon)),
+                            style = when {
+                                action.destructive -> ListItemStyle.Destructive
+                                else -> ListItemStyle.Default
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -522,5 +569,6 @@ internal fun ActionListViewContentPreview(
         onEmojiReactionClick = {},
         onCustomReactionClick = {},
         onVerifiedUserSendFailureClick = {},
+        onExpand = {}.takeIf { (state.target as? ActionListState.Target.Success)?.startCollapsed == true },
     )
 }
