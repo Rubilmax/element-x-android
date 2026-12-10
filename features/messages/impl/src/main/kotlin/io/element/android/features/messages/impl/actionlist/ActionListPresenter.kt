@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -60,6 +61,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -103,6 +105,7 @@ class DefaultActionListPresenter(
     @Composable
     override fun present(): ActionListState {
         val localCoroutineScope = rememberCoroutineScope()
+        var computeJob by remember { mutableStateOf<Job?>(null) }
 
         val target: MutableState<ActionListState.Target> = remember {
             mutableStateOf(ActionListState.Target.None)
@@ -118,15 +121,17 @@ class DefaultActionListPresenter(
         val isThreadsEnabled = featureFlagService.isFeatureEnabledFlow(FeatureFlags.Threads).collectAsState(false)
 
         fun handleEvent(event: ActionListEvent) {
+            computeJob?.cancel()
             when (event) {
                 ActionListEvent.Clear -> target.value = ActionListState.Target.None
-                is ActionListEvent.ComputeForMessage -> localCoroutineScope.computeForMessage(
+                is ActionListEvent.ComputeForMessage -> computeJob = localCoroutineScope.computeForMessage(
                     timelineItem = event.event,
                     usersEventPermissions = event.userEventPermissions,
                     isDeveloperModeEnabled = isDeveloperModeEnabled,
                     pinnedEventIds = pinnedEventIds,
                     target = target,
                     isThreadsEnabled = isThreadsEnabled.value,
+                    startCollapsed = event.startCollapsed,
                 )
             }
         }
@@ -144,6 +149,7 @@ class DefaultActionListPresenter(
         pinnedEventIds: ImmutableList<EventId>,
         target: MutableState<ActionListState.Target>,
         isThreadsEnabled: Boolean,
+        startCollapsed: Boolean,
     ) = launch {
         val loading = ActionListState.Target.Loading(timelineItem)
         target.value = loading
@@ -158,8 +164,9 @@ class DefaultActionListPresenter(
 
         val verifiedUserSendFailure = userSendFailureFactory.create(timelineItem.localSendState)
         val displayEmojiReactions = usersEventPermissions.canSendReaction && timelineItem.content.canReact()
+        val hasActions = actions.isNotEmpty() || verifiedUserSendFailure != VerifiedUserSendFailure.None
 
-        if (actions.isNotEmpty() || displayEmojiReactions || verifiedUserSendFailure != VerifiedUserSendFailure.None) {
+        if (hasActions || displayEmojiReactions) {
             val recentEmojis = if (displayEmojiReactions) suggestedReactions(timelineItem) else defaultReactionEmojis
             if (target.value != loading) return@launch
             target.value = ActionListState.Target.Success(
@@ -173,6 +180,7 @@ class DefaultActionListPresenter(
                 verifiedUserSendFailure = verifiedUserSendFailure,
                 actions = actions.toImmutableList(),
                 recentEmojis = recentEmojis,
+                startCollapsed = startCollapsed && displayEmojiReactions && hasActions,
             )
         } else {
             target.value = ActionListState.Target.None

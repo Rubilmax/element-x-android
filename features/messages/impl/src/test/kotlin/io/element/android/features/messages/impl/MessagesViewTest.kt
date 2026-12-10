@@ -18,6 +18,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import io.element.android.emojibasebindings.Emoji
@@ -249,6 +252,28 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `tapping a message opens the collapsed reaction sheet`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ActionListEvent>()
+        val timelineItem = aTimelineItemEvent(content = aTimelineItemTextContent())
+        val state = aMessagesState(
+            timelineState = aTimelineState(timelineItems = persistentListOf(timelineItem)),
+            actionListState = anActionListState(eventSink = eventsRecorder),
+        )
+        setMessagesView(state = state, onEventClick = { _, _ -> false })
+
+        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performTouchInput { click() }
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+
+        eventsRecorder.assertSingle(
+            ActionListEvent.ComputeForMessage(
+                event = timelineItem,
+                userEventPermissions = state.userEventPermissions,
+                startCollapsed = true,
+            )
+        )
+    }
+
+    @Test
     fun `long clicking on an Event emits the expected Event userHasPermissionToSendMessage`() {
         `long clicking on an Event emits the expected Event`(userHasPermissionToSendMessage = true)
     }
@@ -448,7 +473,16 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `selecting a action on a message emits the expected Event`() = runAndroidComposeUiTest {
+    fun `selecting an action on a message emits the expected Event`() {
+        selectMessageAction(startCollapsed = false)
+    }
+
+    @Test
+    fun `swiping the reaction sheet up reveals message actions`() {
+        selectMessageAction(startCollapsed = true)
+    }
+
+    private fun selectMessageAction(startCollapsed: Boolean) = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MessagesEvent>()
         val state = aMessagesState(
             eventSink = eventsRecorder
@@ -462,13 +496,21 @@ class MessagesViewTest : RobolectricTest() {
                     displayEmojiReactions = true,
                     actions = persistentListOf(TimelineItemAction.Edit),
                     verifiedUserSendFailure = VerifiedUserSendFailure.None,
-                    recentEmojis = persistentListOf(),
+                    recentEmojis = persistentListOf("🔥"),
+                    startCollapsed = startCollapsed,
                 )
             ),
         )
         setMessagesView(
             state = stateWithMessageAction,
         )
+        if (startCollapsed) {
+            assertNoNodeWithText(CommonStrings.action_edit)
+            onNodeWithText("🔥").assertIsDisplayed()
+            onNodeWithContentDescription(checkNotNull(activity).getString(CommonStrings.a11y_react_with_other_emojis)).assertIsDisplayed()
+            onNodeWithContentDescription(checkNotNull(activity).getString(CommonStrings.common_message_actions))
+                .performTouchInput { swipeUp() }
+        }
         clickOn(CommonStrings.action_edit)
         // Give time for the close animation to complete
         mainClock.advanceTimeBy(milliseconds = 1_000)
@@ -556,6 +598,7 @@ class MessagesViewTest : RobolectricTest() {
                     verifiedUserSendFailure = VerifiedUserSendFailure.None,
                     actions = persistentListOf(TimelineItemAction.Edit),
                     recentEmojis = persistentListOf(),
+                    startCollapsed = true,
                 ),
             ),
             customReactionState = aCustomReactionState(
