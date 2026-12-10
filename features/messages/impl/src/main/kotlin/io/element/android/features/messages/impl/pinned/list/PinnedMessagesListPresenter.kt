@@ -36,6 +36,7 @@ import io.element.android.features.messages.impl.timeline.factories.TimelineItem
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactoryConfig
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.toggleReactionAndRecordUsage
 import io.element.android.features.messages.impl.typing.TypingNotificationState
 import io.element.android.features.messages.impl.userEventPermissionsAsState
 import io.element.android.features.roomcall.api.aStandByCallState
@@ -50,6 +51,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
@@ -80,6 +82,7 @@ class PinnedMessagesListPresenter(
     private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
     private val appPreferencesStore: AppPreferencesStore,
+    private val sessionPreferencesStore: SessionPreferencesStore,
     private val htmlConverterProvider: HtmlConverterProvider,
 ) : Presenter<PinnedMessagesListState> {
     @AssistedFactory
@@ -152,7 +155,9 @@ class PinnedMessagesListPresenter(
             when (event) {
                 is PinnedMessagesListEvent.HandleAction -> sessionCoroutineScope.handleTimelineAction(event.action, event.event)
                 is PinnedMessagesListEvent.OpenThread -> navigator.navigateToThread(event.threadRootId)
-                is PinnedMessagesListEvent.ToggleReaction -> sessionCoroutineScope.toggleReaction(event.emoji, event.eventOrTransactionId)
+                is PinnedMessagesListEvent.ToggleReaction -> {
+                    sessionCoroutineScope.toggleReaction(event.emoji, event.eventOrTransactionId, event.countTowardsRanking)
+                }
             }
         }
 
@@ -171,10 +176,14 @@ class PinnedMessagesListPresenter(
         )
     }
 
-    private fun CoroutineScope.toggleReaction(emoji: String, eventOrTransactionId: EventOrTransactionId) {
+    private fun CoroutineScope.toggleReaction(
+        emoji: String,
+        eventOrTransactionId: EventOrTransactionId,
+        countTowardsRanking: Boolean,
+    ) {
         launch {
             timelineProvider.invokeOnTimeline {
-                toggleReaction(emoji, eventOrTransactionId)
+                toggleReactionAndRecordUsage(emoji, eventOrTransactionId, sessionPreferencesStore, countTowardsRanking)
             }
         }
     }

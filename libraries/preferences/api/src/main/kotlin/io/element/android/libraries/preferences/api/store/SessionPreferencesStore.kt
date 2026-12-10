@@ -81,6 +81,15 @@ interface SessionPreferencesStore {
     /** The video compression preset; defaults to [VideoCompressionPreset.STANDARD], including when the stored value is unreadable. */
     fun getVideoCompressionPreset(): Flow<VideoCompressionPreset>
 
+    /** Records a successful reaction. Shortcuts can add to history without affecting the rankings. */
+    suspend fun recordReaction(emoji: String, countTowardsRanking: Boolean = true)
+
+    /** Reaction emojis ranked by use count over the last 3 days, excluding zero counts. */
+    fun getFrequentReactions(): Flow<List<String>>
+
+    /** All previously used reaction emojis, ranked by use count over the last 30 days. */
+    fun getReactionHistory(): Flow<List<String>>
+
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()
 }

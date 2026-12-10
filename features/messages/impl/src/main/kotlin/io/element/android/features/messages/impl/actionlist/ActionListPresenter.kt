@@ -45,22 +45,25 @@ import io.element.android.features.messages.impl.timeline.model.event.canBeForwa
 import io.element.android.features.messages.impl.timeline.model.event.canReact
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.di.RoomScope
-import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 interface ActionListPresenter : Presenter<ActionListState> {
     interface Factory {
@@ -82,7 +85,7 @@ class DefaultActionListPresenter(
     private val userSendFailureFactory: VerifiedUserSendFailureFactory,
     private val dateFormatter: DateFormatter,
     private val featureFlagService: FeatureFlagService,
-    private val getRecentEmojis: GetRecentEmojis,
+    private val sessionPreferencesStore: SessionPreferencesStore,
 ) : ActionListPresenter {
     @AssistedFactory
     @ContributesBinding(RoomScope::class)
@@ -95,7 +98,7 @@ class DefaultActionListPresenter(
 
     private val comparator = TimelineItemActionComparator()
 
-    private val suggestedEmojis = persistentListOf("👍️", "👎️", "🔥", "❤️", "👏")
+    private val defaultReactionEmojis = persistentListOf("👍️", "👎️", "🔥", "❤️", "👏")
 
     @Composable
     override fun present(): ActionListState {
@@ -142,7 +145,8 @@ class DefaultActionListPresenter(
         target: MutableState<ActionListState.Target>,
         isThreadsEnabled: Boolean,
     ) = launch {
-        target.value = ActionListState.Target.Loading(timelineItem)
+        val loading = ActionListState.Target.Loading(timelineItem)
+        target.value = loading
 
         val actions = buildActions(
             timelineItem = timelineItem,
@@ -156,7 +160,8 @@ class DefaultActionListPresenter(
         val displayEmojiReactions = usersEventPermissions.canSendReaction && timelineItem.content.canReact()
 
         if (actions.isNotEmpty() || displayEmojiReactions || verifiedUserSendFailure != VerifiedUserSendFailure.None) {
-            val recentEmojis = getRecentEmojis().getOrNull()?.toImmutableList() ?: persistentListOf()
+            val recentEmojis = if (displayEmojiReactions) suggestedReactions(timelineItem) else defaultReactionEmojis
+            if (target.value != loading) return@launch
             target.value = ActionListState.Target.Success(
                 event = timelineItem,
                 sentTimeFull = dateFormatter.format(
@@ -167,14 +172,23 @@ class DefaultActionListPresenter(
                 displayEmojiReactions = displayEmojiReactions,
                 verifiedUserSendFailure = verifiedUserSendFailure,
                 actions = actions.toImmutableList(),
-                // Merge suggested and recent emojis, removing duplicates and returning at most 100
-                recentEmojis = (suggestedEmojis + recentEmojis).distinct()
-                    .take(100)
-                    .toImmutableList()
+                recentEmojis = recentEmojis,
             )
         } else {
             target.value = ActionListState.Target.None
         }
+    }
+
+    private suspend fun suggestedReactions(timelineItem: TimelineItem.Event): ImmutableList<String> {
+        val frequentReactions = tryOrNull(onException = { Timber.e(it, "Failed to read reaction usage") }) {
+            sessionPreferencesStore.getFrequentReactions().first()
+        }.orEmpty()
+        val highlightedReactions = timelineItem.reactionsState.highlightedKeys.associateBy(String::withoutEmojiPresentationSelector)
+        return (frequentReactions + defaultReactionEmojis)
+            .distinctBy(String::withoutEmojiPresentationSelector)
+            .take(defaultReactionEmojis.size)
+            .map { highlightedReactions[it.withoutEmojiPresentationSelector()] ?: it }
+            .toImmutableList()
     }
 
     private fun buildActions(
@@ -256,6 +270,8 @@ class DefaultActionListPresenter(
         return postProcessor.process(actions)
     }
 }
+
+private fun String.withoutEmojiPresentationSelector(): String = replace("\uFE0F", "")
 
 /**
  * Post filter the actions based on the content of the event.

@@ -12,10 +12,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 /**
- * Returns the list of recently used emojis for reactions.
+ * Supplies the emoji picker's usage history.
  */
 fun interface GetRecentEmojis {
-    /** Returns the recently used emojis, most recent first; see [EmptyGetRecentEmojis] for a picker with no recent tab. */
+    /** Returns the emojis in display order; see [EmptyGetRecentEmojis] for a picker with no history tab. */
     suspend operator fun invoke(): Result<ImmutableList<String>>
 }
 

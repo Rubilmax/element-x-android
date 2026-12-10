@@ -58,7 +58,6 @@ import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
-import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
@@ -108,6 +107,7 @@ import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListServ
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aTimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
@@ -129,6 +129,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -238,7 +239,7 @@ class MessagesPresenterTest {
         val toggleReactionSuccess = lambdaRecorder { _: String, _: EventOrTransactionId -> Result.success(true) }
         val toggleReactionFailure =
             lambdaRecorder { _: String, _: EventOrTransactionId -> Result.failure<Boolean>(IllegalStateException("Failed to send reaction")) }
-        val addRecentEmojiResult = lambdaRecorder { _: String -> Result.success(Unit) }
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
 
         val timeline = FakeTimeline().apply {
             this.toggleReactionLambda = toggleReactionSuccess
@@ -253,7 +254,7 @@ class MessagesPresenterTest {
         val presenter = createMessagesPresenter(
             timeline = timeline,
             joinedRoom = room,
-            addRecentEmoji = AddRecentEmoji { addRecentEmojiResult(it) },
+            sessionPreferencesStore = sessionPreferencesStore,
             coroutineDispatchers = coroutineDispatchers,
         )
         presenter.testWithLifecycleOwner {
@@ -266,12 +267,12 @@ class MessagesPresenterTest {
                 .with(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId()))
             // No crashes when sending a reaction failed
             timeline.toggleReactionLambda = toggleReactionFailure
-            initialState.eventSink(MessagesEvent.ToggleReaction("👍", AN_EVENT_ID.toEventOrTransactionId()))
+            initialState.eventSink(MessagesEvent.ToggleReaction("🔥", AN_EVENT_ID.toEventOrTransactionId()))
             advanceUntilIdle()
             assert(toggleReactionFailure)
                 .isCalledOnce()
-                .with(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId()))
-            addRecentEmojiResult.assertions().isCalledOnce().with(value("👍"))
+                .with(value("🔥"), value(AN_EVENT_ID.toEventOrTransactionId()))
+            assertThat(sessionPreferencesStore.getFrequentReactions().first()).containsExactly("👍")
         }
     }
 
@@ -283,9 +284,7 @@ class MessagesPresenterTest {
             toggle = !toggle
             Result.success(toggle)
         }
-        val addRecentEmoji = lambdaRecorder { _: String ->
-            Result.success(Unit)
-        }
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
         val timeline = FakeTimeline().apply {
             this.toggleReactionLambda = toggleReactionSuccess
         }
@@ -299,7 +298,7 @@ class MessagesPresenterTest {
         val presenter = createMessagesPresenter(
             timeline = timeline,
             joinedRoom = room,
-            addRecentEmoji = AddRecentEmoji { addRecentEmoji(it) },
+            sessionPreferencesStore = sessionPreferencesStore,
             coroutineDispatchers = coroutineDispatchers
         )
         presenter.testWithLifecycleOwner {
@@ -314,7 +313,14 @@ class MessagesPresenterTest {
                     listOf(value("👍"), value(AN_EVENT_ID.toEventOrTransactionId())),
                 )
             skipItems(1)
-            addRecentEmoji.assertions().isCalledOnce().with(value("👍"))
+            sessionPreferencesStore.recordReaction("🔥")
+            assertThat(sessionPreferencesStore.getFrequentReactions().first()).containsExactly("🔥", "👍").inOrder()
+
+            timeline.toggleReactionLambda = { _, _ -> Result.success(true) }
+            initialState.eventSink(MessagesEvent.ToggleReaction("❤️", AN_EVENT_ID.toEventOrTransactionId(), countTowardsRanking = false))
+            advanceUntilIdle()
+            assertThat(sessionPreferencesStore.getFrequentReactions().first()).containsExactly("🔥", "👍").inOrder()
+            assertThat(sessionPreferencesStore.getReactionHistory().first()).containsExactly("🔥", "👍", "❤️").inOrder()
         }
     }
 
@@ -1690,7 +1696,7 @@ class MessagesPresenterTest {
         encryptionService: FakeEncryptionService = FakeEncryptionService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         actionListEventSink: (ActionListEvent) -> Unit = {},
-        addRecentEmoji: AddRecentEmoji = AddRecentEmoji { _ -> lambdaError() },
+        sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
     ): MessagesPresenter {
@@ -1726,10 +1732,10 @@ class MessagesPresenterTest {
             analyticsService = analyticsService,
             encryptionService = encryptionService,
             featureFlagService = featureFlagService,
-            addRecentEmoji = addRecentEmoji,
+            sessionPreferencesStore = sessionPreferencesStore,
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
-            sessionCoroutineScope = backgroundScope,
+            sessionCoroutineScope = this,
         )
     }
 }

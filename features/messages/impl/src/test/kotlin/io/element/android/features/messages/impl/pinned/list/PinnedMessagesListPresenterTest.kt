@@ -30,6 +30,7 @@ import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
+import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.virtual.VirtualTimelineItem
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
@@ -45,6 +46,7 @@ import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.test.timeline.anEventTimelineItem
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -54,6 +56,7 @@ import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -138,6 +141,33 @@ class PinnedMessagesListPresenterTest {
             assertThat(filledState.userEventPermissions.canRedactOther).isTrue()
             assertThat(filledState.userEventPermissions.canPinUnpin).isTrue()
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - record newly added reactions on pinned messages`() = runTest {
+        val timeline = createPinnedMessagesTimeline().apply {
+            toggleReactionLambda = { emoji, _ -> Result.success(emoji != "👍") }
+        }
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(roomPermissions = roomPermissions()).apply {
+                givenRoomInfo(aRoomInfo(pinnedEventIds = listOf(AN_EVENT_ID)))
+            },
+            createTimelineResult = { Result.success(timeline) },
+        )
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
+        val presenter = createPinnedMessagesListPresenter(room = room, sessionPreferencesStore = sessionPreferencesStore)
+        presenter.test {
+            skipItems(3)
+            val filledState = awaitItem() as PinnedMessagesListState.Filled
+            val eventId = AN_EVENT_ID.toEventOrTransactionId()
+            filledState.eventSink(PinnedMessagesListEvent.ToggleReaction("🔥", eventId))
+            filledState.eventSink(PinnedMessagesListEvent.ToggleReaction("👍", eventId))
+            filledState.eventSink(PinnedMessagesListEvent.ToggleReaction("❤️", eventId, countTowardsRanking = false))
+            advanceUntilIdle()
+
+            assertThat(sessionPreferencesStore.getFrequentReactions().first()).containsExactly("🔥")
+            assertThat(sessionPreferencesStore.getReactionHistory().first()).containsExactly("🔥", "❤️").inOrder()
         }
     }
 
@@ -387,6 +417,7 @@ class PinnedMessagesListPresenterTest {
         syncService: SyncService = FakeSyncService(),
         analyticsService: AnalyticsService = FakeAnalyticsService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
     ): PinnedMessagesListPresenter {
         val timelineProvider = DefaultPinnedEventsTimelineProvider(
             room = room,
@@ -396,6 +427,7 @@ class PinnedMessagesListPresenterTest {
         timelineProvider.launchIn(backgroundScope)
         return PinnedMessagesListPresenter(
             appPreferencesStore = InMemoryAppPreferencesStore(),
+            sessionPreferencesStore = sessionPreferencesStore,
             navigator = navigator,
             room = room,
             timelineItemsFactoryCreator = aTimelineItemsFactoryCreator(),
