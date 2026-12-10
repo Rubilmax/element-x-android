@@ -90,8 +90,8 @@ class MediaViewerPresenter(
     private val mediaSource = inputs.mediaSource()
 
     // Keep the converted captions so the same instances are reused when the list is updated, which keeps the page data equality stable
-    private val formattedCaptions = mutableMapOf<String, CharSequence?>()
-    private val captionTrees = mutableMapOf<String, DocumentNode?>()
+    private val formattedCaptions = mutableMapOf<Pair<String?, String?>, CharSequence?>()
+    private val captionTrees = mutableMapOf<Pair<String?, String?>, DocumentNode?>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Composable
@@ -225,17 +225,19 @@ class MediaViewerPresenter(
 
     private fun MediaViewerPageData.withFormattedCaption(isComposeRendererEnabled: Boolean): MediaViewerPageData {
         if (this !is MediaViewerPageData.MediaViewerData) return this
-        val htmlCaption = mediaInfo.htmlCaption ?: return this
-        val formattedCaption = formattedCaptions.getOrPut(htmlCaption) {
-            htmlCaption.toHtmlDocument()
-                ?.let { htmlConverterProvider.provide().fromDocumentToSpans(it) }
-                ?.let { textPillificator.pillify(it) }
-                ?.safeLinkify()
+        val caption = mediaInfo.caption
+        val htmlCaption = mediaInfo.htmlCaption
+        if (caption == null && htmlCaption == null) return this
+        val key = htmlCaption to caption
+        val document by lazy { htmlCaption?.toHtmlDocument() }
+        val formattedCaption = formattedCaptions.getOrPut(key) {
+            val text = document?.let { htmlConverterProvider.provide().fromDocumentToSpans(it) } ?: caption
+            text?.let { textPillificator.pillify(it).safeLinkify() }
         }
         // When the new timeline event renderer is enabled, also parse the caption so it can be rendered natively with Compose
         val captionTree = if (isComposeRendererEnabled) {
-            captionTrees.getOrPut(htmlCaption) {
-                htmlCaption.toHtmlDocument()?.let(htmlMessageParser::parse)
+            captionTrees.getOrPut(key) {
+                document?.let(htmlMessageParser::parse) ?: caption?.let(htmlMessageParser::formatPlainText)
             }
         } else {
             null

@@ -113,6 +113,7 @@ import io.element.android.libraries.mediaviewer.impl.local.PlayableState
 import io.element.android.libraries.mediaviewer.impl.local.rememberLocalMediaViewState
 import io.element.android.libraries.mediaviewer.impl.util.bgCanvasWithTransparency
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
+import io.element.android.libraries.textcomposer.mentions.LocalMentionSpanUpdater
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.compose.EditorStyledText
 import kotlinx.coroutines.delay
@@ -702,7 +703,7 @@ private fun MediaViewerBottomBar(
                     ) {
                         EditorStyledText(
                             modifier = textModifier,
-                            text = textToRender,
+                            text = LocalMentionSpanUpdater.current.rememberMentionSpans(textToRender),
                             style = ElementRichTextEditorStyle.textStyle(fontScale = 1f),
                             releaseOnDetach = false,
                         )

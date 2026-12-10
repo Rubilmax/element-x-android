@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.permalink.mentionLinkLabel
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 
@@ -44,13 +45,16 @@ class MentionDisplayNames(
     ) : this(users = mutableStateOf(users), rooms = mutableStateOf(rooms), userStatuses = mutableStateOf(userStatuses))
 
     /**
-     * Returns the text to display in the pill for [mention]: the user or room display name if known,
-     * or the original [MentionNodeContent.displayText] otherwise.
+     * Keeps a user mention's link label when it supplies a name. Otherwise, uses the user or room
+     * display name if known, falling back to the original [MentionNodeContent.displayText].
      *
      * This reads snapshot state: call it from a `derivedStateOf` block so readers are only notified when the result changes.
      */
     fun displayTextFor(mention: MentionNodeContent): String = when (mention) {
-        is MentionNodeContent.User -> users.value[mention.userId]?.let { "@$it" }
+        is MentionNodeContent.User -> {
+            mention.userId.mentionLinkLabel(mention.displayText, mention.permalinkUrl)
+                ?: users.value[mention.userId]?.let { "@$it" }
+        }
         is MentionNodeContent.Room -> rooms.value[mention.roomIdOrAlias]?.let { "#$it" }
         is MentionNodeContent.Everyone -> null
     } ?: mention.displayText

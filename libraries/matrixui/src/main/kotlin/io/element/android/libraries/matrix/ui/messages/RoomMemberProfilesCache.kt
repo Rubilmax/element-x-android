@@ -45,8 +45,8 @@ class RoomMemberProfilesCache {
     fun replace(items: List<RoomMember>) {
         cache.value = items.associateBy { it.userId }
         _displayNames.value = items
-            .filter { it.displayName != null }
-            .associate { it.userId to it.disambiguatedDisplayName }
+            .mapNotNull { member -> member.mentionDisplayName()?.let { member.userId to it } }
+            .toMap()
             .toImmutableMap()
         _displayedStatusEmojis.value = items
             .mapNotNull { member -> member.displayedStatus?.let { member.userId to it.toEmojiText() } }
@@ -55,10 +55,14 @@ class RoomMemberProfilesCache {
     }
 
     fun getDisplayName(userId: UserId): String? {
-        return cache.value[userId]?.disambiguatedDisplayName
+        return cache.value[userId]?.mentionDisplayName()
     }
 
     fun getDisplayedStatus(userId: UserId): DisplayedStatus? {
         return cache.value[userId]?.displayedStatus
     }
+}
+
+private fun RoomMember.mentionDisplayName(): String? {
+    return disambiguatedDisplayName.takeIf { !displayName.isNullOrBlank() && displayName != userId.value }
 }

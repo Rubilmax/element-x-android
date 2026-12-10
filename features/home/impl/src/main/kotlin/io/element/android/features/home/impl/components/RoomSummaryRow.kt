@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -315,17 +317,7 @@ private fun MessagePreviewAndIndicatorRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                if (room.latestEvent is LatestEvent.Sending) {
-                    Icon(
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .size(16.dp),
-                        imageVector = CompoundIcons.Time(),
-                        contentDescription = stringResource(CommonStrings.common_sending),
-                        tint = ElementTheme.colors.iconTertiary,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
+                MessagePreviewIcons(room.latestEvent)
                 val messagePreview = room.latestEvent.content()
                 val annotatedMessagePreview = messagePreview as? AnnotatedString ?: AnnotatedString(text = messagePreview?.toString().orEmpty())
                 Text(
@@ -373,6 +365,35 @@ private fun MessagePreviewAndIndicatorRow(
             }
         }
     }
+}
+
+@Composable
+private fun MessagePreviewIcons(latestEvent: LatestEvent) {
+    when (latestEvent) {
+        is LatestEvent.Sending -> MessagePreviewIcon(CompoundIcons.Time(), CommonStrings.common_sending)
+        is LatestEvent.Synced -> if (latestEvent.isOwnMessage) {
+            MessagePreviewIcon(CompoundIcons.CheckCircle(), CommonStrings.common_sent)
+        }
+        LatestEvent.Error, LatestEvent.None -> Unit
+    }
+    for (mediaType in latestEvent.mediaTypes) {
+        when (mediaType) {
+            LatestEvent.MediaType.IMAGE -> MessagePreviewIcon(CompoundIcons.Image(), CommonStrings.common_image)
+            LatestEvent.MediaType.VIDEO -> MessagePreviewIcon(CompoundIcons.VideoCall(), CommonStrings.common_video)
+        }
+    }
+}
+
+@Composable
+private fun MessagePreviewIcon(imageVector: ImageVector, @StringRes labelRes: Int) {
+    Icon(
+        modifier = Modifier
+            .padding(top = 2.dp, end = 6.dp)
+            .size(16.dp),
+        imageVector = imageVector,
+        contentDescription = stringResource(labelRes),
+        tint = ElementTheme.colors.iconTertiary,
+    )
 }
 
 /**

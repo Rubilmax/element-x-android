@@ -30,6 +30,19 @@ class MentionDisplayNamesTest {
     }
 
     @Test
+    fun `a user mention keeps the contact name supplied by the bridge`() {
+        val mention = MentionNodeContent.User(displayText = "@Alice Smith", userId = alice, permalinkUrl = "https://matrix.to/#/$alice")
+        assertThat(displayNames.pillTextFor(mention)).isEqualTo("@Alice Smith 🎧")
+    }
+
+    @Test
+    fun `a user mention resolves the member name when the label is the permalink`() {
+        val url = "https://matrix.to/#/$alice"
+        val mention = MentionNodeContent.User(displayText = "@$url", userId = alice, permalinkUrl = url)
+        assertThat(displayNames.displayTextFor(mention)).isEqualTo("@Alice")
+    }
+
+    @Test
     fun `a user mention keeps its display text if the member is unknown`() {
         val bob = UserId("@bob:example.org")
         val mention = MentionNodeContent.User(displayText = "Bob", userId = bob, permalinkUrl = "")

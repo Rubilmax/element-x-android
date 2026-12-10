@@ -15,6 +15,7 @@ import io.element.android.libraries.androidutils.diff.DiffCacheUpdater
 import io.element.android.libraries.androidutils.diff.MutableListDiffCache
 import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.coroutine.childScope
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -23,21 +24,28 @@ import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.libraries.matrix.api.roomlist.updateVisibleRange
 import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -71,6 +79,9 @@ class RoomListDataSource(
         source = RoomList.Source.All,
         coroutineScope = sessionCoroutineScope
     )
+    private val favoriteRoomList = MutableStateFlow(roomListService.allRooms)
+    private var favoriteRoomListScope: CoroutineScope? = null
+    private var currentFilter = RoomListFilter.all()
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
 
     private val lock = Mutex()
@@ -83,22 +94,51 @@ class RoomListDataSource(
 
     val loadingState = roomList.loadingState
 
-    fun launchIn(coroutineScope: CoroutineScope): Job {
-        return roomList
-            .summaries
-            .onEach { roomSummaries ->
-                replaceWith(roomSummaries)
+    fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
+        favoriteRoomList.collectLatest { list ->
+            val favoritesFlow = list.summaries
+                .onStart { if (list.summaries.replayCache.isEmpty()) emit(emptyList()) }
+                .map { summaries -> summaries.filter { it.info.isFavorite } }
+                .distinctUntilChanged()
+                .flowOn(coroutineDispatchers.computation)
+            combine(roomList.summaries, favoritesFlow) { summaries, favorites ->
+                summaries.withPinnedFavorites(favorites)
             }
-            .launchIn(coroutineScope)
+                .distinctUntilChanged()
+                .collect { replaceWith(it) }
+        }
     }
 
     suspend fun updateFilter(filter: RoomListFilter) {
-        roomList.updateFilter(filter)
+        lock.withLock {
+            if (filter != currentFilter) {
+                favoriteRoomListScope?.cancel()
+                favoriteRoomListScope = null
+                favoriteRoomList.value = if (filter == RoomListFilter.all()) {
+                    roomListService.allRooms
+                } else {
+                    // Load matching favorites independently so they can be pinned before their page is loaded.
+                    val scope = sessionCoroutineScope.childScope(coroutineDispatchers.computation, "FavoriteRoomList")
+                    favoriteRoomListScope = scope
+                    roomListService.createRoomList(
+                        pageSize = Int.MAX_VALUE,
+                        source = RoomList.Source.All,
+                        coroutineScope = scope,
+                        initialFilter = RoomListFilter.all(filter, RoomListFilter.Favorite),
+                    )
+                }
+                currentFilter = filter
+            }
+            roomList.updateFilter(filter)
+        }
     }
 
     suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {
         launch {
-            roomList.updateVisibleRange(visibleRange, PAGINATION_THRESHOLD)
+            val displayedCount = _roomSummariesFlow.replayCache.lastOrNull().orEmpty().size
+            if (visibleRange.last >= displayedCount - PAGINATION_THRESHOLD) {
+                roomList.loadMore()
+            }
         }
         launch {
             subscribeToVisibleRoomsIfNeeded(visibleRange)
@@ -130,6 +170,7 @@ class RoomListDataSource(
             .debounce(0.5.seconds)
             .onEach {
                 roomList.rebuildSummaries()
+                favoriteRoomList.value.rebuildSummaries()
             }
             .launchIn(sessionCoroutineScope)
     }
@@ -212,9 +253,17 @@ class RoomListDataSource(
     private suspend fun rebuildAllRoomSummaries() {
         lock.withLock {
             roomList.summaries.replayCache.firstOrNull()?.let { roomSummaries ->
-                diffCacheUpdater.updateWith(roomSummaries)
-                buildAndEmitAllRooms(roomSummaries, useCache = false)
+                val favorites = favoriteRoomList.value.summaries.replayCache.lastOrNull().orEmpty().filter { it.info.isFavorite }
+                val displayedSummaries = roomSummaries.withPinnedFavorites(favorites)
+                diffCacheUpdater.updateWith(displayedSummaries)
+                buildAndEmitAllRooms(displayedSummaries, useCache = false)
             }
         }
+    }
+
+    private fun List<RoomSummary>.withPinnedFavorites(favorites: List<RoomSummary>): List<RoomSummary> {
+        if (favorites.isEmpty()) return sortedByDescending { it.info.isFavorite }
+        val favoriteIds = favorites.mapTo(HashSet()) { it.roomId }
+        return favorites + filterNot { it.roomId in favoriteIds }
     }
 }
