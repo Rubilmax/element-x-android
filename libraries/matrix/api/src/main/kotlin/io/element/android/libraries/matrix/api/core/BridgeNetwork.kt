@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) 2026 Element Creations Ltd.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.libraries.matrix.api.core
+
+import io.element.android.libraries.matrix.api.room.RoomInfo
+
+enum class BridgeNetwork {
+    Instagram,
+    WhatsApp,
+    Messenger,
+    Signal,
+    Telegram,
+    Discord,
+    Slack,
+    GoogleMessages,
+}
+
+/** Recognises the conventional Matrix IDs used by bridge bots and their remote contacts. */
+val UserId.bridgeNetwork: BridgeNetwork?
+    get() {
+        val localpart = extractedDisplayName.removePrefix("_")
+        val service = localpart.substringBefore('_', missingDelimiterValue = localpart.removeSuffix("bot"))
+        val remoteId = localpart.substringAfter('_', missingDelimiterValue = "")
+        val isBot = localpart == "${service}bot" || remoteId == "bot"
+        val isNumeric = remoteId.isNotEmpty() && remoteId.all { it in '0'..'9' }
+        return when (service) {
+            "instagram" -> BridgeNetwork.Instagram.takeIf { isBot || isNumeric }
+            "whatsapp" -> BridgeNetwork.WhatsApp.takeIf { isBot || isNumeric || WHATSAPP_LID.matches(remoteId) }
+            "facebook", "messenger" -> BridgeNetwork.Messenger.takeIf { isBot || isNumeric }
+            "signal" -> BridgeNetwork.Signal.takeIf { isBot || remoteId.isNotEmpty() }
+            "telegram" -> BridgeNetwork.Telegram.takeIf { isBot || isNumeric }
+            "discord" -> BridgeNetwork.Discord.takeIf { isBot || isNumeric }
+            "slack" -> BridgeNetwork.Slack.takeIf { isBot || remoteId.isNotEmpty() }
+            "gmessages" -> BridgeNetwork.GoogleMessages.takeIf { isBot || remoteId.isNotEmpty() }
+            else -> null
+        }
+    }
+
+private val WHATSAPP_LID = Regex("lid-[0-9]+")
+
+val RoomInfo.bridgeNetwork: BridgeNetwork?
+    get() = heroes.singleOrNull()?.userId?.bridgeNetwork
+        ?: creators.mapNotNull { it.bridgeNetwork }.distinct().singleOrNull()
+        ?: inviter?.userId?.bridgeNetwork?.takeIf { isDirect }

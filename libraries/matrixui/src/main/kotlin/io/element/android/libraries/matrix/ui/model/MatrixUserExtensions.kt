@@ -13,6 +13,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.ui.strings.CommonStrings
 
@@ -22,6 +23,7 @@ fun MatrixUser.getAvatarData(size: AvatarSize) = AvatarData(
     url = avatarUrl,
     size = size,
     thumbnail = avatarThumbnail,
+    badge = userId.bridgeNetwork?.avatarBadge,
 )
 
 fun MatrixUser.getBestName(): String {

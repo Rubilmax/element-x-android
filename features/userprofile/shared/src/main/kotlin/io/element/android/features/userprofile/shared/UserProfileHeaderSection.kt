@@ -43,7 +43,9 @@ import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.matrix.ui.model.toText
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
@@ -68,12 +70,19 @@ fun UserProfileHeaderSection(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val badge = userId.bridgeNetwork?.avatarBadge
         Avatar(
-            avatarData = AvatarData(userId.value, userName, avatarUrl, AvatarSize.UserHeader),
+            avatarData = AvatarData(
+                id = userId.value,
+                name = userName,
+                url = avatarUrl,
+                size = AvatarSize.UserHeader,
+                badge = badge,
+            ),
             avatarType = AvatarType.User,
             contentDescription = stringResource(CommonStrings.a11y_user_avatar),
             modifier = Modifier
-                .clip(CircleShape)
+                .then(if (badge == null) Modifier.clip(CircleShape) else Modifier)
                 .then(
                     if (avatarUrl != null) {
                         Modifier.clickable(

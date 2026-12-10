@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.designsystem.components.avatar
 
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import io.element.android.libraries.core.data.tryOrNull
 import java.text.BreakIterator
@@ -20,7 +21,11 @@ data class AvatarData(
     val size: AvatarSize,
     /** Base64 encoded thumbnail of [url], stored locally, used as a fallback when the avatar cannot be loaded. */
     val thumbnail: String? = null,
+    val badge: Badge? = null,
 ) {
+    @Immutable
+    data class Badge(@DrawableRes val drawable: Int, val label: String)
+
     val initialLetter by lazy {
         // For roomIds, use "#" as initial
         (name?.takeIf { it.isNotBlank() } ?: id.takeIf { !it.startsWith("!") } ?: "#")

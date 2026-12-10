@@ -198,7 +198,7 @@ class MessagesPresenter(
         val userEventPermissions by room.userEventPermissionsAsState()
 
         val roomAvatar by remember {
-            derivedStateOf { roomInfo.avatarData() }
+            derivedStateOf { roomInfo.getAvatarData(AvatarSize.TimelineRoom) }
         }
         val heroes by remember {
             derivedStateOf { roomInfo.heroes().toImmutableList() }
@@ -387,15 +387,6 @@ class MessagesPresenter(
         }
 
         return SharedHistoryIcon.NONE
-    }
-
-    private fun RoomInfo.avatarData(): AvatarData {
-        return AvatarData(
-            id = id.value,
-            name = name,
-            url = avatarUrl,
-            size = AvatarSize.TimelineRoom
-        )
     }
 
     private fun RoomInfo.heroes(): List<AvatarData> {
