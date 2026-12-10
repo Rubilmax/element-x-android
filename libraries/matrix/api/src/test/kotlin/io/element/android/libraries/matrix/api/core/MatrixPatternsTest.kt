@@ -99,7 +99,17 @@ class MatrixPatternsTest {
             PermalinkData.UserLink(UserId("@user:server.com"))
         }
         val patterns = MatrixPatterns.findPatterns(text, permalinkParser)
-        assertThat(patterns).containsExactly(MatrixPatternResult(MatrixPatternType.USER_ID, "@user:server.com", 2, 46))
+        assertThat(patterns).containsExactly(MatrixPatternResult(MatrixPatternType.USER_ID, "@user:server.com", 2, 46, label = "User"))
+    }
+
+    @Test
+    fun `findPatterns - keeps names with spaces and escaped punctuation in user links`() {
+        val text = """[@Alice \[@room\]](https://matrix.to/#/@user:server.com)"""
+        val userId = UserId("@user:server.com")
+        val permalinkParser = aPermalinkParser { PermalinkData.UserLink(userId) }
+
+        assertThat(MatrixPatterns.findPatterns(text, permalinkParser))
+            .containsExactly(MatrixPatternResult(MatrixPatternType.USER_ID, userId.value, 0, text.length, label = "@Alice [@room]"))
     }
 
     @Test
@@ -110,6 +120,29 @@ class MatrixPatternsTest {
         }
         val patterns = MatrixPatterns.findPatterns(text, permalinkParser)
         assertThat(patterns).containsExactly(MatrixPatternResult(MatrixPatternType.ROOM_ALIAS, "#room:server.com", 2, 46))
+    }
+
+    @Test
+    fun `findPatterns - recognises room links but ignores links to messages`() {
+        val roomId = RoomId("!room:server.com")
+        val eventId = EventId("\$event:server.com")
+        val roomUrl = "https://matrix.to/#/$roomId"
+        val eventUrl = "$roomUrl/$eventId"
+        val roomLink = "[A room]($roomUrl)"
+        val before = "@before:server.com"
+        val after = "@after:server.com"
+        val text = "$before $roomLink [A message]($eventUrl) $after"
+        val roomLinkStart = before.length + 1
+        val roomLinkEnd = roomLinkStart + roomLink.length
+        val permalinkParser = aPermalinkParser { url ->
+            PermalinkData.RoomLink(RoomIdOrAlias.Id(roomId), eventId = eventId.takeIf { url == eventUrl })
+        }
+
+        assertThat(MatrixPatterns.findPatterns(text, permalinkParser)).containsExactly(
+            MatrixPatternResult(MatrixPatternType.ROOM_ID, roomId.value, roomLinkStart, roomLinkEnd),
+            MatrixPatternResult(MatrixPatternType.USER_ID, before, 0, before.length),
+            MatrixPatternResult(MatrixPatternType.USER_ID, after, text.length - after.length, text.length),
+        )
     }
 
     @Test

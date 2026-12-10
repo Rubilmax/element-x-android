@@ -27,11 +27,13 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.LegacyCallInviteContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherState
@@ -403,6 +405,7 @@ class EventItemFactoryTest {
     @Test
     fun `create for GalleryMessageType with image item`() {
         val factory = createEventItemFactory()
+        val html = "<a href='https://matrix.to/#/$A_USER_ID'>@Alice Smith</a>"
         val result = factory.create(
             MatrixTimelineItem.Event(
                 uniqueId = A_UNIQUE_ID,
@@ -416,7 +419,7 @@ class EventItemFactoryTest {
                                     content = ImageMessageType(
                                         filename = "image.jpg",
                                         caption = "caption",
-                                        formattedCaption = null,
+                                        formattedCaption = FormattedBody(MessageFormat.HTML, html),
                                         source = MediaSource("image_url"),
                                         info = ImageInfo(
                                             mimetype = MimeTypes.Jpeg,
@@ -444,7 +447,7 @@ class EventItemFactoryTest {
                     filename = "image.jpg",
                     fileSize = 123L,
                     caption = "caption",
-                    htmlCaption = null,
+                    htmlCaption = html,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "jpg",
                     senderId = A_USER_ID,

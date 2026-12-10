@@ -27,9 +27,11 @@ import kotlin.math.ceil
 /**
  * A span that represents a mention (user, room, etc.) in text.
  * @param type The type of mention this span represents.
+ * @param linkLabel The name supplied by the user mention's link, when available.
  */
 class MentionSpan(
     val type: MentionType,
+    val linkLabel: String? = null,
 ) : ReplacementSpan() {
     private val backgroundPaint = Paint()
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -47,7 +49,7 @@ class MentionSpan(
      */
     private var maxWidth: Int = NO_MAX_WIDTH
 
-    // The formatted display text, will be set by the formatter
+    // The link label or the display text set by the formatter.
     var displayText: CharSequence = ""
         private set
 
@@ -86,10 +88,10 @@ class MentionSpan(
     }
 
     /**
-     * Updates the display text using a formatter.
+     * Updates the display text using the link label or the formatter.
      */
     fun updateDisplayText(formatter: MentionSpanFormatter) {
-        displayText = formatter.formatDisplayText(type)
+        displayText = linkLabel ?: formatter.formatDisplayText(type)
     }
 
     fun updateTrailingText(trailingText: String?) {

@@ -23,11 +23,13 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MembershipChange
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
@@ -45,7 +47,9 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.media.aMediaSource
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.test.room.aLocalLatestEvent
 import io.element.android.libraries.matrix.test.room.aRemoteLatestEvent
+import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.test.timeline.aPollContent
 import io.element.android.libraries.matrix.test.timeline.aProfileChangeMessageContent
 import io.element.android.libraries.matrix.test.timeline.aProfileDetails
@@ -194,6 +198,47 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
             senderName = "Bob",
             expectedPrefix = "You",
         )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `sent and sending room messages use the message text alongside the status icon`() {
+        val content = aMessageContent(body = "See you tomorrow!")
+        val sent = createLatestEvent(sentByYou = true, senderDisplayName = "Alice", content = content)
+        val sending = aLocalLatestEvent(content, isSending = true)
+
+        assertThat(formatter.format(sent, isDmRoom = false, showIcons = true)).isEqualTo("See you tomorrow!")
+        assertThat(formatter.format(sending, isDmRoom = false, showIcons = true)).isEqualTo("See you tomorrow!")
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `video summaries show a caption or video label alongside the icon`() {
+        val video = VideoMessageType("https://example.com/clip.mp4", null, null, MediaSource("mxc://example.com/clip"), null)
+        val cases = listOf(
+            video to "Video",
+            video.copy(caption = "  ") to "Video",
+            video.copy(caption = "https://example.com/clip.mp4") to "Video",
+            video.copy(caption = "First run down the hill") to "First run down the hill",
+        )
+        for ((type, expected) in cases) {
+            val message = aRemoteLatestEvent(aMessageContent(messageType = type))
+            assertThat(formatter.format(message, isDmRoom = true, showIcons = true)).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `image summaries keep the incoming sender and formatted caption alongside the icon`() {
+        val image = ImageMessageType("image.jpg", null, null, MediaSource("mxc://example.com/image"), null)
+        val withoutCaption = aRemoteLatestEvent(aMessageContent(messageType = image))
+        val withCaption = aMessageContent(
+            messageType = image.copy(formattedCaption = FormattedBody(MessageFormat.HTML, "<b>View from the summit</b>")),
+        )
+        val received = createLatestEvent(sentByYou = false, senderDisplayName = "Alice", content = withCaption)
+
+        assertThat(formatter.format(withoutCaption, isDmRoom = true, showIcons = true)).isEqualTo("Image")
+        assertThat(formatter.format(received, isDmRoom = false, showIcons = true).toString()).isEqualTo("⁨Alice⁩: View from the summit")
     }
 
     private fun testMessageContents(

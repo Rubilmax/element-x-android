@@ -55,7 +55,7 @@ class DefaultTextPillificator(
             when (match.type) {
                 MatrixPatternType.USER_ID -> {
                     val userId = UserId(match.value)
-                    val mentionSpan = mentionSpanProvider.createUserMentionSpan(userId)
+                    val mentionSpan = mentionSpanProvider.createUserMentionSpan(userId, match.label)
                     text.replace(match.start, match.end, "@ ")
                     text.setSpan(mentionSpan, match.start, match.start + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                     permalinkBuilder.permalinkForUser(userId).getOrNull()?.also { permalink ->
