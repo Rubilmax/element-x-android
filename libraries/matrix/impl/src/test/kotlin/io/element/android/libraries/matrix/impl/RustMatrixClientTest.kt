@@ -10,14 +10,21 @@
 
 package io.element.android.libraries.matrix.impl
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.data.bytes
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomHero
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomInfo
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomMember
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiHomeserverCapabilities
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoom
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomListService
+import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiRoomMembersIterator
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSyncService
 import io.element.android.libraries.matrix.impl.room.FakeTimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.search.RustSearchBackfillService
@@ -266,6 +273,50 @@ class RustMatrixClientTest {
                 value(null),
                 value(null),
             )
+        client.destroy()
+    }
+
+    @Test
+    fun `cached group avatars reach room lookups and update when a room picture is set`() = runTest {
+        val info = aRustRoomInfo(activeMembersCount = 3u, heroes = listOf(aRustRoomHero(A_USER_ID)))
+        val room = FakeFfiRoom(
+            roomInfo = info,
+            getMembersNoSync = {
+                FakeFfiRoomMembersIterator(listOf(aRustRoomMember(A_USER_ID_2, avatarUrl = AN_AVATAR_URL)))
+            },
+            testScope = backgroundScope,
+        )
+        val client = createRustMatrixClient(
+            innerSyncService = FakeFfiSyncService(roomListService = FakeFfiRoomListService(getRoom = { room })),
+        )
+
+        val preview = checkNotNull(client.getRoomInfo(A_ROOM_ID).getOrThrow())
+        assertThat(preview.heroes.map { it.userId }).containsExactly(A_USER_ID, A_USER_ID_2)
+
+        val baseRoom = checkNotNull(client.getRoom(A_ROOM_ID))
+        baseRoom.roomInfoFlow.test {
+            assertThat(awaitItem().heroes).isEqualTo(preview.heroes)
+            runCurrent()
+            room.givenRoomInfoUpdate(info.copy(avatarUrl = AN_AVATAR_URL))
+            val updated = awaitItem()
+            assertThat(updated.avatarUrl).isEqualTo(AN_AVATAR_URL)
+            assertThat(updated.heroes).isEmpty()
+        }
+
+        client.destroy()
+        assertThat(client.getRoom(A_ROOM_ID)).isNull()
+    }
+
+    @Test
+    fun `getRoomInfo returns no avatar information when the room is absent`() = runTest {
+        val client = createRustMatrixClient(
+            innerSyncService = FakeFfiSyncService(
+                roomListService = FakeFfiRoomListService(getRoom = { error("Room missing from local cache") }),
+            ),
+        )
+
+        assertThat(client.getRoomInfo(A_ROOM_ID).getOrThrow()).isNull()
+
         client.destroy()
     }
 

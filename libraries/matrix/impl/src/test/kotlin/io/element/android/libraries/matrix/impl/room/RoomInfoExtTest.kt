@@ -48,12 +48,33 @@ class RoomInfoExtTest {
     }
 
     @Test
-    fun `not direct and element Heroes is empty`() {
+    fun `a room with one participant keeps its room initial`() {
         val result = aRustRoomInfo(
             isDm = false,
+            activeMembersCount = 1u,
             heroes = listOf(aRustRoomHero())
         ).elementHeroes()
         assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun `four photos from sync fill the group avatar without reading cached members`() = runTest {
+        val userIds = (1..4).map { UserId("@person$it:example.org") }
+        val roomInfo = aRustRoomInfo(activeMembersCount = 5u, heroes = userIds.reversed().map { aRustRoomHero(it) })
+        val room = FakeFfiRoom(roomInfo = roomInfo)
+
+        assertThat(roomInfo.elementHeroes(room).map { it.userId }).containsExactlyElementsIn(userIds).inOrder()
+    }
+
+    @Test
+    fun `group avatar keeps synced photos when the member cache is unavailable`() = runTest {
+        val roomInfo = aRustRoomInfo(activeMembersCount = 3u, heroes = listOf(aRustRoomHero(A_USER_ID)))
+        val room = FakeFfiRoom(
+            roomInfo = roomInfo,
+            getMembersNoSync = { error("Member cache unavailable") },
+        )
+
+        assertThat(roomInfo.elementHeroes(room).map { it.userId }).containsExactly(A_USER_ID)
     }
 
     @Test

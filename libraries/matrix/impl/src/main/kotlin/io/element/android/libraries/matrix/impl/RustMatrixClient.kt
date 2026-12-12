@@ -911,7 +911,7 @@ class RustMatrixClient(
     override suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerRoomListService.roomOrNull(roomId)?.use { room ->
-                roomInfoMapper.map(room.roomInfo())
+                roomInfoMapper.map(room.roomInfo(), room)
             }
         }
     }

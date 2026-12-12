@@ -66,7 +66,7 @@ class RoomSummaryFactory(
             }
         }
         return RoomSummary(
-            info = roomInfoMapper.map(roomInfo),
+            info = roomInfoMapper.map(roomInfo, room),
             latestEvent = latestEvent,
             activeServiceMembersCount = countActiveServiceMembers(room, roomInfo),
             latestEventSenderIsServiceMember = latestEvent is LatestEventValue.Remote && latestEvent.senderId.value in roomInfo.serviceMembers,

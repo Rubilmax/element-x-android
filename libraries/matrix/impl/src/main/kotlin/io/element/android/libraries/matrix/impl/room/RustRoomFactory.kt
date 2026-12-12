@@ -88,7 +88,7 @@ class RustRoomFactory(
         }
     }
 
-    private fun getBaseRoom(sdkRoom: Room, roomInfo: RoomInfo) = RustBaseRoom(
+    private suspend fun getBaseRoom(sdkRoom: Room, roomInfo: RoomInfo) = RustBaseRoom(
         sessionId = sessionId,
         deviceId = deviceId,
         innerRoom = sdkRoom,
@@ -96,7 +96,7 @@ class RustRoomFactory(
         roomSyncSubscriber = roomSyncSubscriber,
         roomMembershipObserver = roomMembershipObserver,
         roomInfoMapper = roomInfoMapper,
-        initialRoomInfo = roomInfoMapper.map(roomInfo),
+        initialRoomInfo = roomInfoMapper.map(roomInfo, sdkRoom),
         sessionCoroutineScope = sessionCoroutineScope,
     )
 

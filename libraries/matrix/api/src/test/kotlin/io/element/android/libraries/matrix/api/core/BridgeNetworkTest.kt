@@ -53,6 +53,7 @@ class BridgeNetworkTest {
             heroes = listOf(MatrixUser(userId = UserId("@instagram_123:example.org"))),
         )
         assertThat(directChat.bridgeNetwork).isEqualTo(BridgeNetwork.Instagram)
+        assertThat(directChat.copy(isDm = false).bridgeNetwork).isNull()
         val messengerPortal = aRoomInfo(roomCreators = listOf(UserId("@metabot:example.org")))
         assertThat(messengerPortal.bridgeNetwork).isEqualTo(BridgeNetwork.Messenger)
         assertThat(aRoomInfo().bridgeNetwork).isNull()

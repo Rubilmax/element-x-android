@@ -216,7 +216,9 @@ class RoomInfoMapperTest {
                 userDefinedNotificationMode = null,
                 hasRoomCall = false,
                 activeRoomCallParticipants = persistentListOf(),
-                heroes = persistentListOf(),
+                heroes = persistentListOf(
+                    MatrixUser(userId = A_USER_ID, displayName = "displayName", avatarUrl = "avatarUrl"),
+                ),
                 pinnedEventIds = persistentListOf(),
                 creators = persistentListOf(),
                 isMarkedUnread = true,
