@@ -25,6 +25,8 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -46,6 +48,8 @@ import io.element.android.libraries.matrix.test.search.FakeMessageSearch
 import io.element.android.libraries.matrix.test.search.FakeMessageSearchService
 import io.element.android.libraries.matrix.test.search.FakeSearchBackfillService
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
+import io.element.android.libraries.matrix.test.timeline.aStickerContent
+import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -206,7 +210,7 @@ class GlobalSearchPresenterTest {
     }
 
     @Test
-    fun `present - message search results are mapped when the message search emits`() = runTest {
+    fun `present - search keeps galleries and maps GIF and sticker thumbnails`() = runTest {
         val messageSearch = FakeMessageSearch()
         val matrixClient = FakeMatrixClient(
             searchBackfillService = FakeSearchBackfillService(startSearchBackfillLambda = { Result.success(FakeSdkPendingTask()) }),
@@ -223,16 +227,33 @@ class GlobalSearchPresenterTest {
             initialState.queryState.edit { append("A query") }
             testScheduler.advanceUntilIdle()
 
-            val gif = GalleryItemType.Image(ImageMessageType("animation.gif", null, null, MediaSource("url"), null))
-            val gallery = aMessageSearchResult(content = aMessageContent(messageType = GalleryMessageType("Gallery", null, listOf(gif))))
-            messageSearch.emitResults(persistentListOf(gallery))
+            val source = MediaSource("mxc://example.com/media")
+            val info = ImageInfo(null, null, "image/gif", null, null, null, null)
+            val gif = ImageMessageType("animation", "Moving image", null, source, info)
+            val gallery = aMessageSearchResult(
+                content = aMessageContent(messageType = GalleryMessageType("Gallery", null, listOf(GalleryItemType.Image(gif)))),
+            )
+            val image = aMessageSearchResult(
+                eventId = EventId("\$gif"),
+                content = aMessageContent(messageType = gif),
+            )
+            val sticker = aMessageSearchResult(eventId = EventId("\$sticker")).copy(
+                content = aStickerContent(filename = "sticker", info = info, mediaSource = source, body = "Sticker description"),
+            )
+            messageSearch.emitResults(persistentListOf(gallery, image, sticker))
             testScheduler.advanceUntilIdle()
 
             val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
             val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
-            assertThat(results).hasSize(1)
-            val result = results.single() as MessageSearchListItem.Message
-            assertThat(result.messageSearchResult.content.mediaSummaryTypes()).containsExactly(MediaSummaryType.GIF)
+            assertThat(results.map { it.eventId }).containsExactly(gallery.eventId, image.eventId, sticker.eventId).inOrder()
+            val galleryResult = results[0] as MessageSearchListItem.Message
+            val gifResult = (results[1] as MessageSearchListItem.Media).mediaContent
+            val stickerResult = (results[2] as MessageSearchListItem.Media).mediaContent
+            assertThat(galleryResult.messageSearchResult.content.mediaSummaryTypes()).containsExactly(MediaSummaryType.GIF)
+            assertThat(gifResult.thumbnailType).isEqualTo(AttachmentThumbnailType.Gif)
+            assertThat(gifResult.caption).isEqualTo("Moving image")
+            assertThat(stickerResult.thumbnailType).isEqualTo(AttachmentThumbnailType.Sticker)
+            assertThat(stickerResult.caption).isEqualTo("Sticker description")
             cancelAndIgnoreRemainingEvents()
         }
     }

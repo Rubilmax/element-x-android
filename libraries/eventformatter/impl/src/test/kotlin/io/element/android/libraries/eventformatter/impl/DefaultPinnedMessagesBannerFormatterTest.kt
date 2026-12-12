@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventTimeline
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
@@ -43,6 +44,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.media.aMediaSource
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.test.timeline.aPollContent
 import io.element.android.libraries.matrix.test.timeline.aProfileChangeMessageContent
 import io.element.android.libraries.matrix.test.timeline.aProfileDetails
@@ -123,6 +125,26 @@ class DefaultPinnedMessagesBannerFormatterTest : RobolectricTest() {
             val message = createRoomEvent(false, senderName, type)
             val result = formatter.format(message)
             assertWithMessage("$type was not properly handled").that(result).isEqualTo(unsupportedEvent)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `format media captions or fallback labels alongside icons`() {
+        val source = MediaSource("mxc://example.com/media")
+        val info = ImageInfo(null, null, "image/gif", null, null, null, null)
+        val gif = ImageMessageType("animation", null, null, source, info)
+        val file = FileMessageType("notes.txt", null, null, source, null)
+        val cases = listOf(
+            gif to "GIF",
+            gif.copy(caption = "A moving image") to "A moving image",
+            gif.copy(caption = source.safeUrl) to "GIF",
+            GalleryMessageType("Weekend", null, listOf(GalleryItemType.Image(gif))) to "Weekend",
+            GalleryMessageType("Notes", null, listOf(GalleryItemType.File(file))) to "Gallery: Notes",
+        )
+        for ((type, expected) in cases) {
+            val event = createRoomEvent(false, null, aMessageContent(messageType = type))
+            assertThat(formatter.format(event, showMediaIcons = true).toString()).isEqualTo(expected)
         }
     }
 

@@ -13,6 +13,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
+import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.notification.NotificationContent
@@ -26,6 +27,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
@@ -337,13 +340,30 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "en")
-    fun `resolve GIF and sticker notifications without a preview`() = runTest {
+    fun `resolve visual media notifications without a preview`() = runTest {
+        val source = MediaSource("mxc://example.com/media")
+        val info = ImageInfo(null, null, "image/gif", null, null, null, null)
+        val gif = ImageMessageType("animation", "Look at this", null, source, info)
+        val video = VideoMessageType("clip.mp4", null, null, source, null)
+        val file = FileMessageType("notes.txt", null, null, source, null)
         val cases = listOf(
             NotificationContent.MessageLike.RoomMessage(
                 senderId = A_USER_ID_2,
-                messageType = ImageMessageType("animation.gif", "Look at this", null, MediaSource("url"), null),
+                messageType = gif,
             ) to "🎞️ Look at this",
             NotificationContent.MessageLike.Sticker(A_USER_ID_2) to "🏷️ Sticker",
+            NotificationContent.MessageLike.RoomMessage(
+                senderId = A_USER_ID_2,
+                messageType = GalleryMessageType(
+                    body = "Weekend",
+                    formatted = null,
+                    items = listOf(GalleryItemType.Image(gif), GalleryItemType.Video(video), GalleryItemType.Image(gif)),
+                ),
+            ) to "🎥 🎞️ Weekend",
+            NotificationContent.MessageLike.RoomMessage(
+                senderId = A_USER_ID_2,
+                messageType = GalleryMessageType("Notes", null, listOf(GalleryItemType.File(file))),
+            ) to "Notes",
         )
         for ((content, expectedBody) in cases) {
             val sut = createDefaultNotifiableEventResolver(
