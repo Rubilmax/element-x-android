@@ -8,19 +8,11 @@
 package io.element.android.libraries.matrix.ui.messages
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.unit.dp
-import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.core.mimetype.MimeTypes
-import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
@@ -85,20 +77,4 @@ fun MessageType.mediaSummaryTypes(): ImmutableSet<MediaSummaryType> = when (this
         MediaSummaryType.entries.filter { it in types }.toImmutableSet()
     }
     else -> persistentSetOf()
-}
-
-@Composable
-fun MediaSummaryIcons(types: ImmutableSet<MediaSummaryType>, modifier: Modifier = Modifier) {
-    if (types.isNotEmpty()) {
-        Row(modifier = modifier) {
-            for (type in types) {
-                Icon(
-                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
-                    imageVector = type.icon(),
-                    contentDescription = stringResource(type.label),
-                    tint = ElementTheme.colors.iconTertiary,
-                )
-            }
-        }
-    }
 }
