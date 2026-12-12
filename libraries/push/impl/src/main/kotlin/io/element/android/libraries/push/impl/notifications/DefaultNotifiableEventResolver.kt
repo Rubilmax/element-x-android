@@ -52,7 +52,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageTy
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.fileSummaryText
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryType
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.push.impl.R
@@ -438,7 +440,7 @@ class DefaultNotifiableEventResolver(
             is AudioMessageType -> messageType.toPlainText(permalinkParser)
             is VoiceMessageType -> stringProvider.getString(CommonStrings.common_voice_message)
             is EmoteMessageType -> "* $senderDisambiguatedDisplayName ${messageType.toPlainText(permalinkParser)}"
-            is FileMessageType -> messageType.toPlainText(permalinkParser)
+            is FileMessageType -> messageType.mediaSummaryType.notificationSummary(messageType.fileSummaryText(permalinkParser))
             is ImageMessageType -> if (hasImageUri) {
                 messageType.formattedCaption?.toPlainText(permalinkParser) ?: messageType.caption
             } else {
@@ -468,6 +470,8 @@ class DefaultNotifiableEventResolver(
         MediaSummaryType.VIDEO -> "🎥"
         MediaSummaryType.GIF -> "🎞️"
         MediaSummaryType.STICKER -> "🏷️"
+        MediaSummaryType.FILE -> "📎"
+        MediaSummaryType.CONTACT -> "👤"
     }
 
     private fun descriptionFromRoomMembershipInvite(

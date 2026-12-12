@@ -21,6 +21,8 @@ class BridgeNetworkTest {
             "_whatsapp_lid-456" to BridgeNetwork.WhatsApp,
             "facebook_123" to BridgeNetwork.Messenger,
             "messenger_123" to BridgeNetwork.Messenger,
+            "_meta_123" to BridgeNetwork.Messenger,
+            "metabot" to BridgeNetwork.Messenger,
             "signal_1234abcd" to BridgeNetwork.Signal,
             "telegram_123" to BridgeNetwork.Telegram,
             "discord_123" to BridgeNetwork.Discord,
@@ -37,7 +39,7 @@ class BridgeNetworkTest {
 
     @Test
     fun `leaves native and ambiguous ids unbadged`() {
-        for (localpart in listOf("alice", "instagram_fan", "whatsapp_", "whatsapp_lid-", "meta_123")) {
+        for (localpart in listOf("alice", "instagram_fan", "whatsapp_", "whatsapp_lid-", "meta_fan")) {
             assertThat(UserId("@$localpart:example.org").bridgeNetwork).isNull()
         }
     }
@@ -51,6 +53,8 @@ class BridgeNetworkTest {
             heroes = listOf(MatrixUser(userId = UserId("@instagram_123:example.org"))),
         )
         assertThat(directChat.bridgeNetwork).isEqualTo(BridgeNetwork.Instagram)
+        val messengerPortal = aRoomInfo(roomCreators = listOf(UserId("@metabot:example.org")))
+        assertThat(messengerPortal.bridgeNetwork).isEqualTo(BridgeNetwork.Messenger)
         assertThat(aRoomInfo().bridgeNetwork).isNull()
     }
 }

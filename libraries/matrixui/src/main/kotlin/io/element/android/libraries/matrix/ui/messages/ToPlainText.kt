@@ -9,6 +9,7 @@
 package io.element.android.libraries.matrix.ui.messages
 
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
+import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
@@ -39,6 +40,9 @@ fun MessageTypeWithAttachment.toPlainText(
     val plainTextFromFormatted = formattedCaption?.toPlainText(permalinkParser)
     return plainTextFromFormatted ?: caption ?: default
 }
+
+fun FileMessageType.fileSummaryText(permalinkParser: PermalinkParser): String =
+    mediaSummaryType.fileSummaryText(filename, formattedCaption?.toPlainText(permalinkParser) ?: caption)
 
 private val standaloneMediaLink = Regex("(?:https?|mxc)://\\S+", RegexOption.IGNORE_CASE)
 

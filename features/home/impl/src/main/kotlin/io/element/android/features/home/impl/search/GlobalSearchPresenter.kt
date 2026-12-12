@@ -51,6 +51,10 @@ import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessag
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.fileSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -302,6 +306,7 @@ class GlobalSearchPresenter(
                 isOwn = matrixClient.isMe(result.senderId),
             ),
             isDmRoom = false,
+            showIcons = result.content.mediaSummaryTypes().isNotEmpty(),
         )
         return MessageSearchListItem.Message(
             messageSearchResult = result,
@@ -357,14 +362,20 @@ class GlobalSearchPresenter(
             else -> return null
         }
 
-        val caption = messageType.toPlainText(permalinkParser, default = messageType.caption ?: messageType.filename)
+        val fileType = (messageType as? FileMessageType)?.mediaSummaryType
+        val filename = fileType?.fileSummaryText(messageType.filename) ?: messageType.filename
+        val caption = if (messageType is FileMessageType) {
+            messageType.fileSummaryText(permalinkParser).takeUnless { it == filename }
+        } else {
+            messageType.toPlainText(permalinkParser)
+        }
 
         val thumbnailType = when (messageType) {
             is ImageMessageType -> AttachmentThumbnailType.forImage(messageType.info?.mimetype, messageType.filename)
             is VideoMessageType -> AttachmentThumbnailType.Video
             is AudioMessageType -> AttachmentThumbnailType.Audio
             is VoiceMessageType -> AttachmentThumbnailType.Voice
-            is FileMessageType -> AttachmentThumbnailType.File
+            is FileMessageType -> AttachmentThumbnailType.forFile(messageType.mediaSummaryType)
             is StickerMessageType -> AttachmentThumbnailType.Sticker
         }
         val thumbnailSource = when (messageType) {
@@ -384,7 +395,8 @@ class GlobalSearchPresenter(
             is StickerMessageType -> messageType.info?.blurhash
         }
 
-        val extension = messageType.filename.split(".").takeIf { it.size > 1 }?.lastOrNull()?.uppercase()
+        val extension = messageType.filename.substringAfterLast('.', missingDelimiterValue = "").uppercase()
+            .takeIf { it.isNotEmpty() && fileType != MediaSummaryType.CONTACT }
         val formattedSize = when (messageType) {
             is ImageMessageType -> messageType.info?.size
             is VideoMessageType -> messageType.info?.size
@@ -396,7 +408,7 @@ class GlobalSearchPresenter(
             ?.let(fileSizeFormatter::format)
 
         val mediaContent = MediaSearchResultContent(
-            filename = messageType.filename,
+            filename = filename,
             extension = extension,
             caption = caption,
             formattedSize = formattedSize,

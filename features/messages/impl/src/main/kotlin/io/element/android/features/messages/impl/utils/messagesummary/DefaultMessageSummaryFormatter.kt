@@ -58,7 +58,8 @@ class DefaultMessageSummaryFormatter(
             is TimelineItemImageContent -> context.getString(MediaSummaryType.forImage(content.mimeType, content.filename).label)
             is TimelineItemStickerContent -> context.getString(CommonStrings.common_sticker)
             is TimelineItemVideoContent -> context.getString(CommonStrings.common_video)
-            is TimelineItemFileContent -> context.getString(CommonStrings.common_file)
+            is TimelineItemFileContent -> MediaSummaryType.forFile(content.mimeType, content.filename)
+                .fileSummaryText(content.filename, content.formattedCaption?.toString() ?: content.caption)
             is TimelineItemAudioContent -> context.getString(CommonStrings.common_audio)
             is TimelineItemGalleryContent -> context.getString(CommonStrings.common_gallery)
             is TimelineItemAttachmentsContent -> {

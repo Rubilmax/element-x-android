@@ -12,6 +12,9 @@ import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
+import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
@@ -47,5 +50,32 @@ class MediaSummaryTypeTest {
 
         assertThat(missing.mediaSummaryTypes()).isEmpty()
         assertThat(aMessageContent().mediaSummaryTypes()).isEmpty()
+    }
+
+    @Test
+    fun `vCard shares are recognized by mime type or filename`() {
+        assertThat(MediaSummaryType.forFile("Text/X-VCard; charset=utf-8", "Contact")).isEqualTo(MediaSummaryType.CONTACT)
+        assertThat(MediaSummaryType.forFile("application/octet-stream", "Alice.VCF")).isEqualTo(MediaSummaryType.CONTACT)
+        assertThat(MediaSummaryType.forFile(null, "Report.pdf")).isEqualTo(MediaSummaryType.FILE)
+        assertThat(MediaSummaryType.forFile("application/pdf", "Report.vcf")).isEqualTo(MediaSummaryType.FILE)
+    }
+
+    @Test
+    fun `contact summaries strip the extension and preserve custom captions`() {
+        val type = MediaSummaryType.CONTACT
+        assertThat(type.fileSummaryText("Alice.VCF")).isEqualTo("Alice")
+        assertThat(type.fileSummaryText("Alice.vcf", "Alice.vcf")).isEqualTo("Alice")
+        assertThat(type.fileSummaryText("Alice.vcf", "My colleague")).isEqualTo("My colleague")
+        assertThat(MediaSummaryType.FILE.fileSummaryText("Report.pdf")).isEqualTo("Report.pdf")
+    }
+
+    @Test
+    fun `file and contact shares in a gallery have distinct icons`() {
+        val source = MediaSource("mxc://example.com/media")
+        val file = GalleryItemType.File(FileMessageType("Report.pdf", null, null, source, null))
+        val contact = GalleryItemType.File(FileMessageType("Alice.vcf", null, null, source, null))
+        val gallery = GalleryMessageType("Attachments", null, listOf(contact, file, file))
+
+        assertThat(gallery.mediaSummaryTypes()).containsExactly(MediaSummaryType.FILE, MediaSummaryType.CONTACT).inOrder()
     }
 }

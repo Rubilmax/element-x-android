@@ -34,6 +34,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.Joined
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.NormalizedMatchRoomName
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.search.MessageSearchService
+import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
@@ -254,6 +255,39 @@ class GlobalSearchPresenterTest {
             assertThat(gifResult.caption).isEqualTo("Moving image")
             assertThat(stickerResult.thumbnailType).isEqualTo(AttachmentThumbnailType.Sticker)
             assertThat(stickerResult.caption).isEqualTo("Sticker description")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - contact search result uses a contact icon and a display name`() = runTest {
+        val messageSearch = FakeMessageSearch()
+        val matrixClient = FakeMatrixClient(
+            searchBackfillService = FakeSearchBackfillService(startSearchBackfillLambda = { Result.success(FakeSdkPendingTask()) }),
+        ).apply {
+            getRoomInfoLambda = { Result.success(aRoomInfo()) }
+        }
+        val presenter = createGlobalSearchPresenter(
+            messageSearchService = FakeMessageSearchService(messageSearch),
+            matrixClient = matrixClient,
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(GlobalSearchEvent.UpdateTarget(GlobalSearchTarget.MESSAGES))
+            initialState.queryState.edit { append("Alice") }
+            testScheduler.advanceUntilIdle()
+
+            val contact = FileMessageType("Alice B. Example.VCF", null, null, MediaSource("url"), null)
+            val result = aMessageSearchResult(content = aMessageContent(messageType = contact))
+            messageSearch.emitResults(persistentListOf(result))
+
+            val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
+            val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
+            val media = (results.single() as MessageSearchListItem.Media).mediaContent
+            assertThat(media.thumbnailType).isEqualTo(AttachmentThumbnailType.Contact)
+            assertThat(media.filename).isEqualTo("Alice B. Example")
+            assertThat(media.extension).isNull()
+            assertThat(media.caption).isNull()
             cancelAndIgnoreRemainingEvents()
         }
     }

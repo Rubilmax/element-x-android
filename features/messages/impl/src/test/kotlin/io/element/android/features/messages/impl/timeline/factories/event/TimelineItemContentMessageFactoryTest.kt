@@ -78,11 +78,13 @@ import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
 import io.element.android.libraries.matrix.test.timeline.aProfileDetails
 import io.element.android.libraries.matrix.test.timeline.aStickerContent
 import io.element.android.libraries.matrix.ui.components.A_BLUR_HASH
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.mediaviewer.test.util.FileExtensionExtractorWithoutValidation
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.test.runTest
 import org.jsoup.nodes.Document
@@ -1001,6 +1003,7 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
             caption = "Gallery body",
             formattedCaption = null,
             isEdited = false,
+            mediaTypes = persistentSetOf(MediaSummaryType.FILE),
             attachments = persistentListOf(
                 AttachmentItem(
                     filename = "document.pdf",
@@ -1054,6 +1057,7 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
             caption = "Gallery body",
             formattedCaption = null,
             isEdited = false,
+            mediaTypes = persistentSetOf(MediaSummaryType.IMAGE),
             attachments = persistentListOf(
                 AttachmentItem(
                     filename = "image.jpg",

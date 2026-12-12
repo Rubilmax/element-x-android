@@ -340,7 +340,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "en")
-    fun `resolve visual media notifications without a preview`() = runTest {
+    fun `resolve media notifications without a preview`() = runTest {
         val source = MediaSource("mxc://example.com/media")
         val info = ImageInfo(null, null, "image/gif", null, null, null, null)
         val gif = ImageMessageType("animation", "Look at this", null, source, info)
@@ -363,7 +363,11 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
             NotificationContent.MessageLike.RoomMessage(
                 senderId = A_USER_ID_2,
                 messageType = GalleryMessageType("Notes", null, listOf(GalleryItemType.File(file))),
-            ) to "Notes",
+            ) to "📎 Notes",
+            NotificationContent.MessageLike.RoomMessage(
+                senderId = A_USER_ID_2,
+                messageType = FileMessageType("Alice.vcf", null, null, MediaSource("url"), null),
+            ) to "👤 Alice",
         )
         for ((content, expectedBody) in cases) {
             val sut = createDefaultNotifiableEventResolver(
@@ -394,7 +398,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "File")
+            aNotifiableMessageEvent(body = "📎 File")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }

@@ -234,6 +234,22 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                     latestEvent = LatestEvent.Synced("Sticker", mediaTypes = persistentSetOf(MediaSummaryType.STICKER)),
                 ),
             ),
+            listOf(
+                aRoomListRoomSummary(
+                    name = "Received file",
+                    latestEvent = LatestEvent.Synced("Itinerary.pdf", mediaTypes = persistentSetOf(MediaSummaryType.FILE)),
+                ),
+                aRoomListRoomSummary(
+                    name = "Received contact",
+                    avatarData = AvatarData(
+                        id = "!messenger:example.org",
+                        name = "Messenger",
+                        size = AvatarSize.RoomListItem,
+                        badge = BridgeNetwork.Messenger.avatarBadge,
+                    ),
+                    latestEvent = LatestEvent.Synced("Alice", mediaTypes = persistentSetOf(MediaSummaryType.CONTACT)),
+                ),
+            ),
         ).flatten()
 }
 

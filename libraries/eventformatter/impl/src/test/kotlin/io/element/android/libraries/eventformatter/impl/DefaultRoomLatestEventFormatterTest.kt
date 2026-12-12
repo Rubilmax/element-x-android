@@ -83,6 +83,16 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
     }
 
     @Test
+    fun `file and contact summaries with icons use display names without prefixes`() {
+        val filenames = mapOf("Report.pdf" to "Report.pdf", "Alice.VCF" to "Alice")
+        for ((filename, expected) in filenames) {
+            val content = aMessageContent(messageType = FileMessageType(filename, null, null, aMediaSource(), null))
+            val event = createLatestEvent(false, "Someone", content)
+            assertThat(formatter.format(event, isDmRoom = true, showIcons = true)).isEqualTo(expected)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "en")
     fun `Redacted content`() {
         val expected = "Message removed"

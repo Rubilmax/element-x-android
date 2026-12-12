@@ -48,7 +48,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.fileSummaryText
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryType
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -166,7 +168,8 @@ class DefaultRoomLatestEventFormatter(
                 sp.getString(CommonStrings.common_shared_location)
             }
             is FileMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_file))
+                val text = messageType.fileSummaryText(permalinkParser)
+                if (showIcons) text else text.prefixWith(sp.getString(messageType.mediaSummaryType.label))
             }
             is AudioMessageType -> {
                 messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_audio))

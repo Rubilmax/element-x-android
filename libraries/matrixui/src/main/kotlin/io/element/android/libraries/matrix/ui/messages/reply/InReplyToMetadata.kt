@@ -38,6 +38,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageT
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailInfo
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryType
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToMetadata.Text
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToMetadata.Thumbnail
 import io.element.android.libraries.ui.strings.CommonPlurals
@@ -85,13 +86,17 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                 blurHash = type.info?.blurhash,
             )
         )
-        is FileMessageType -> Thumbnail(
-            AttachmentThumbnailInfo(
-                thumbnailSource = type.info?.thumbnailSource?.takeUnless { hideImage },
-                textContent = type.formattedCaption?.let { textContent } ?: eventContent.body,
-                type = AttachmentThumbnailType.File,
+        is FileMessageType -> {
+            val mediaType = type.mediaSummaryType
+            val caption = type.formattedCaption?.let { textContent } ?: eventContent.body
+            Thumbnail(
+                AttachmentThumbnailInfo(
+                    thumbnailSource = type.info?.thumbnailSource?.takeUnless { hideImage },
+                    textContent = mediaType.fileSummaryText(type.filename, caption),
+                    type = AttachmentThumbnailType.forFile(mediaType),
+                )
             )
-        )
+        }
         is LocationMessageType -> Thumbnail(
             AttachmentThumbnailInfo(
                 textContent = stringResource(CommonStrings.common_shared_location),
