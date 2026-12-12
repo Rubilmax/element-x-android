@@ -106,6 +106,7 @@ private fun ReadReceiptBottomSheetContent(
                     avatarUrl = member?.avatarUrl,
                 ),
                 avatarSize = AvatarSize.ReadReceiptList,
+                showAvatarBadge = false,
                 trailingContent = {
                     Text(
                         text = it.formattedDate,

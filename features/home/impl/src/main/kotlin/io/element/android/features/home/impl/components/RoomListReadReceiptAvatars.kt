@@ -71,7 +71,7 @@ internal fun RoomListReadReceiptAvatars(receipts: RoomListReadReceipts, modifier
         receipts.readers.forEach { reader ->
             Avatar(
                 modifier = bubble,
-                avatarData = reader.getAvatarData(AvatarSize.TimelineReadReceipt),
+                avatarData = reader.getAvatarData(AvatarSize.TimelineReadReceipt, showBadge = false),
                 avatarType = AvatarType.User,
             )
         }
@@ -125,8 +125,12 @@ internal class RoomListReadReceiptsPreviewParam : PreviewParameterProvider<RoomL
             val readers = listOf("Amara", "Leo", "Priya", "Sofia").mapIndexed { index, name ->
                 MatrixUser(UserId("@reader$index:example.org"), displayName = name)
             }
+            val bridgedReaders = listOf(
+                MatrixUser(UserId("@instagram_123:example.org"), displayName = "Amara", avatarUrl = "mxc://example.org/amara"),
+                MatrixUser(UserId("@instagram_456:example.org"), displayName = "Leo"),
+            )
             return sequenceOf(0, 1, 2, 3, 4, 10, 15).map { count ->
                 RoomListReadReceipts(readers.take(count), count)
-            }
+            } + RoomListReadReceipts(bridgedReaders, bridgedReaders.size)
         }
 }

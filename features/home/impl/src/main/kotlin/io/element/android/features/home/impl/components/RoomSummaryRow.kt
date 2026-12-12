@@ -224,7 +224,7 @@ private fun RoomSummaryScaffoldRow(
             .height(IntrinsicSize.Min),
     ) {
         Avatar(
-            avatarData = room.avatarData.copy(badge = null),
+            avatarData = room.avatarData,
             avatarType = if (room.isSpace) {
                 AvatarType.Space(isTombstoned = room.isTombstoned)
             } else {

@@ -14,6 +14,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.tests.testutils.WarmUpRule
@@ -43,6 +44,20 @@ class MatrixUserExtensionsTest : RobolectricTest() {
             thumbnail = "avatarThumbnail",
         )
         assertThat(matrixUser.getAvatarData(AvatarSize.UserHeader)).isEqualTo(expected)
+    }
+
+    @Test
+    fun `bridged user avatars keep the badge unless hidden by the caller`() {
+        val user = MatrixUser(
+            userId = UserId("@instagram_123:example.org"),
+            displayName = "Alice",
+            avatarUrl = "mxc://example.org/alice",
+        )
+        val size = AvatarSize.TimelineReadReceipt
+
+        val badgedAvatar = user.getAvatarData(size)
+        assertThat(badgedAvatar.badge?.label).isEqualTo("Instagram")
+        assertThat(user.getAvatarData(size, showBadge = false)).isEqualTo(badgedAvatar.copy(badge = null))
     }
 
     @Test

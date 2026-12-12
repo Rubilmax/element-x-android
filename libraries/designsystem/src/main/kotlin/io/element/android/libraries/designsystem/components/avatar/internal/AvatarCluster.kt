@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +48,7 @@ internal fun AvatarCluster(
     hideAvatarImages: Boolean = false,
     contentDescription: String? = null,
     forcedAvatarSize: Dp? = null,
+    reserveBadgeSpace: Boolean = false,
 ) {
     val limitedAvatars = remember(avatars) {
         avatars.sortedWith(compareBy({ it.url.isNullOrBlank() }, { it.id })).take(MAX_AVATAR_COUNT).also {
@@ -70,17 +73,19 @@ internal fun AvatarCluster(
             )
         }
         else -> {
+            // A full collage puts a portrait directly under the bridge badge.
+            val clusterSize = if (reserveBadgeSpace && numberOfAvatars == MAX_AVATAR_COUNT) size * 0.8f else size
             val angle = 2 * Math.PI / numberOfAvatars
             val offsetRadius = when (numberOfAvatars) {
-                2 -> size.value / 4.2
-                3 -> size.value / 4.0
-                4 -> size.value / 3.1
+                2 -> clusterSize.value / 4.2
+                3 -> clusterSize.value / 4.0
+                4 -> clusterSize.value / 3.1
                 else -> error("Unsupported number of heroes: $numberOfAvatars")
             }
             val heroAvatarSize = when (numberOfAvatars) {
-                2 -> size / 2.2f
-                3 -> size / 2.4f
-                4 -> size / 2.2f
+                2 -> clusterSize / 2.2f
+                3 -> clusterSize / 2.4f
+                4 -> clusterSize / 2.2f
                 else -> error("Unsupported number of heroes: $numberOfAvatars")
             }
             val angleOffset = when (numberOfAvatars) {
@@ -92,6 +97,8 @@ internal fun AvatarCluster(
             Box(
                 modifier = modifier
                     .size(size)
+                    .wrapContentSize(AbsoluteAlignment.TopLeft)
+                    .size(clusterSize)
                     .semantics {
                         contentDescription?.let { this.contentDescription = it }
                     },

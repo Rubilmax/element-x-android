@@ -249,6 +249,33 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                     ),
                     latestEvent = LatestEvent.Synced("Alice", mediaTypes = persistentSetOf(MediaSummaryType.CONTACT)),
                 ),
+                aRoomListRoomSummary(
+                    name = "Discord room with a picture",
+                    avatarData = AvatarData(
+                        id = "!discord:example.org",
+                        name = "Discord",
+                        url = "mxc://example.org/discord",
+                        size = AvatarSize.RoomListItem,
+                        badge = BridgeNetwork.Discord.avatarBadge,
+                    ),
+                ),
+                aRoomListRoomSummary(
+                    name = "WhatsApp group",
+                    avatarData = AvatarData(
+                        id = "!whatsapp:example.org",
+                        name = "WhatsApp",
+                        size = AvatarSize.RoomListItem,
+                        badge = BridgeNetwork.WhatsApp.avatarBadge,
+                    ),
+                    heroes = listOf("Alice", "Bob", "Carol", "David").map { name ->
+                        AvatarData(
+                            id = "@${name.lowercase()}:example.org",
+                            name = name,
+                            url = "mxc://example.org/${name.lowercase()}",
+                            size = AvatarSize.RoomListItem,
+                        )
+                    },
+                ),
             ),
         ).flatten()
 }

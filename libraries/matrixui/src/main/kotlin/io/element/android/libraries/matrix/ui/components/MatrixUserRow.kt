@@ -27,9 +27,10 @@ fun MatrixUserRow(
     modifier: Modifier = Modifier,
     avatarSize: AvatarSize = AvatarSize.UserListItem,
     verticalSpaceWidth: Dp = 12.dp,
+    showAvatarBadge: Boolean = true,
     trailingContent: @Composable (() -> Unit)? = null,
 ) = UserRow(
-    avatarData = matrixUser.getAvatarData(avatarSize),
+    avatarData = matrixUser.getAvatarData(avatarSize, showBadge = showAvatarBadge),
     nameContent = {
         DisplayNameWithStatus(
             name = matrixUser.getBestName(),
