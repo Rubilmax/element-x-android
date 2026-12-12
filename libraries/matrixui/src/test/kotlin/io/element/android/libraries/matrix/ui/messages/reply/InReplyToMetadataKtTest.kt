@@ -341,6 +341,24 @@ class InReplyToMetadataKtTest : RobolectricTest() {
     }
 
     @Test
+    fun `a contact share uses the contact thumbnail and display name`() = runTest {
+        moleculeFlow(RecompositionMode.Immediate) {
+            anInReplyToDetailsReady(
+                eventContent = aMessageContent(
+                    body = "Alice.vcf",
+                    messageType = FileMessageType("Alice.vcf", null, null, aMediaSource(), null),
+                )
+            ).metadata(hideImage = false)
+        }.test {
+            assertThat(awaitItem()).isEqualTo(
+                InReplyToMetadata.Thumbnail(
+                    AttachmentThumbnailInfo(type = AttachmentThumbnailType.Contact, textContent = "Alice")
+                )
+            )
+        }
+    }
+
+    @Test
     fun `a audio message content`() = runTest {
         moleculeFlow(RecompositionMode.Immediate) {
             anInReplyToDetailsReady(

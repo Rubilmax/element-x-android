@@ -9,7 +9,10 @@ package io.element.android.features.messages.impl.timeline.model.event
 
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 data class TimelineItemAttachmentsContent(
     val body: String,
@@ -19,6 +22,7 @@ data class TimelineItemAttachmentsContent(
     val captionTree: DocumentNode? = null,
     override val isEdited: Boolean,
     val attachments: ImmutableList<AttachmentItem>,
+    val mediaTypes: ImmutableSet<MediaSummaryType> = persistentSetOf(),
 ) : TimelineItemEventContent, TimelineItemEventMutableContent {
     override val type: String = "TimelineItemAttachmentsContent"
 
