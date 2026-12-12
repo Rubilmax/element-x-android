@@ -137,7 +137,7 @@ fun ActionListView(
     )
     val coroutineScope = rememberCoroutineScope()
     val targetItem = target.event
-    var showActions by remember(target) { mutableStateOf(!target.startCollapsed) }
+    var showActions by remember(targetItem, target.startCollapsed) { mutableStateOf(!target.startCollapsed) }
     val defaultDragHandle: @Composable () -> Unit = { BottomSheetDefaults.DragHandle() }
 
     fun onItemActionClick(
@@ -340,11 +340,14 @@ private fun MessageSummary(
             is TimelineItemImageContent -> persistentSetOf(MediaSummaryType.forImage(messageContent.mimeType, messageContent.filename))
             is TimelineItemVideoContent -> persistentSetOf(MediaSummaryType.VIDEO)
             is TimelineItemStickerContent -> persistentSetOf(MediaSummaryType.STICKER)
+            is TimelineItemFileContent -> persistentSetOf(MediaSummaryType.forFile(messageContent.mimeType, messageContent.filename))
+            is TimelineItemAttachmentsContent -> messageContent.mediaTypes
             is TimelineItemGalleryContent -> messageContent.items.mapNotNull { item ->
                 when (item.type) {
                     GalleryItem.Type.Image -> MediaSummaryType.forImage(item.mimeType, item.filename)
                     GalleryItem.Type.Video -> MediaSummaryType.VIDEO
-                    GalleryItem.Type.Audio, GalleryItem.Type.File -> null
+                    GalleryItem.Type.File -> MediaSummaryType.forFile(item.mimeType, item.filename)
+                    GalleryItem.Type.Audio -> null
                 }
             }.toImmutableSet()
             else -> persistentSetOf()
@@ -388,7 +391,7 @@ private fun MessageSummary(
             content = { ContentForBody(event.content.caption.orEmpty().mediaSummaryText(textContent)) }
         }
         is TimelineItemFileContent -> {
-            content = { ContentForBody(event.content.bestDescription) }
+            content = { ContentForBody(textContent) }
         }
         is TimelineItemAudioContent -> {
             content = { ContentForBody(event.content.bestDescription) }

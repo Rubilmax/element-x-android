@@ -31,7 +31,7 @@ val UserId.bridgeNetwork: BridgeNetwork?
         return when (service) {
             "instagram" -> BridgeNetwork.Instagram.takeIf { isBot || isNumeric }
             "whatsapp" -> BridgeNetwork.WhatsApp.takeIf { isBot || isNumeric || WHATSAPP_LID.matches(remoteId) }
-            "facebook", "messenger" -> BridgeNetwork.Messenger.takeIf { isBot || isNumeric }
+            "facebook", "messenger", "meta" -> BridgeNetwork.Messenger.takeIf { isBot || isNumeric }
             "signal" -> BridgeNetwork.Signal.takeIf { isBot || remoteId.isNotEmpty() }
             "telegram" -> BridgeNetwork.Telegram.takeIf { isBot || isNumeric }
             "discord" -> BridgeNetwork.Discord.takeIf { isBot || isNumeric }

@@ -54,9 +54,11 @@ fun AttachmentThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            val mediaType = info.type.mediaSummaryType
-            if (mediaType == MediaSummaryType.GIF || mediaType == MediaSummaryType.STICKER) {
-                Icon(
+            when (val mediaType = info.type.mediaSummaryType) {
+                MediaSummaryType.GIF,
+                MediaSummaryType.STICKER,
+                MediaSummaryType.FILE,
+                MediaSummaryType.CONTACT -> Icon(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .background(backgroundColor, RoundedCornerShape(topStart = 4.dp))
@@ -65,6 +67,7 @@ fun AttachmentThumbnail(
                     imageVector = mediaType.icon(),
                     contentDescription = stringResource(mediaType.label),
                 )
+                MediaSummaryType.IMAGE, MediaSummaryType.VIDEO, null -> Unit
             }
         }
     } else {
@@ -76,7 +79,9 @@ fun AttachmentThumbnail(
                 AttachmentThumbnailType.Image,
                 AttachmentThumbnailType.Video,
                 AttachmentThumbnailType.Gif,
-                AttachmentThumbnailType.Sticker -> {
+                AttachmentThumbnailType.Sticker,
+                AttachmentThumbnailType.File,
+                AttachmentThumbnailType.Contact -> {
                     val mediaType = requireNotNull(info.type.mediaSummaryType)
                     Icon(
                         imageVector = mediaType.icon(),
@@ -92,12 +97,6 @@ fun AttachmentThumbnail(
                 AttachmentThumbnailType.Voice -> {
                     Icon(
                         imageVector = CompoundIcons.MicOnSolid(),
-                        contentDescription = info.textContent,
-                    )
-                }
-                AttachmentThumbnailType.File -> {
-                    Icon(
-                        imageVector = CompoundIcons.Attachment(),
                         contentDescription = info.textContent,
                     )
                 }
@@ -122,16 +121,20 @@ fun AttachmentThumbnail(
 enum class AttachmentThumbnailType(val mediaSummaryType: MediaSummaryType? = null) : Parcelable {
     Image(MediaSummaryType.IMAGE),
     Video(MediaSummaryType.VIDEO),
-    File,
+    File(MediaSummaryType.FILE),
     Audio,
     Location,
     Voice,
     Poll,
     Gif(MediaSummaryType.GIF),
     Sticker(MediaSummaryType.STICKER),
+    Contact(MediaSummaryType.CONTACT),
     ;
 
     companion object {
+        fun forFile(mediaType: MediaSummaryType): AttachmentThumbnailType =
+            if (mediaType == MediaSummaryType.CONTACT) Contact else File
+
         fun forImage(mimeType: String?, filename: String): AttachmentThumbnailType =
             if (MediaSummaryType.forImage(mimeType, filename) == MediaSummaryType.GIF) Gif else Image
     }

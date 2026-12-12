@@ -57,6 +57,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageTy
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toHtmlDocument
 import io.element.android.libraries.mediaviewer.api.util.FileExtensionExtractor
 import io.element.android.libraries.textcomposer.mentions.getMentionSpans
@@ -430,6 +431,7 @@ class TimelineItemContentMessageFactory(
                         captionTree = captionTree,
                         isEdited = content.isEdited,
                         attachments = attachments.toImmutableList(),
+                        mediaTypes = messageType.mediaSummaryTypes(),
                     )
                 }
             }

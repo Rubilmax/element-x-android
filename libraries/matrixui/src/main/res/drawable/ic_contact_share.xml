@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Compound profile with a transparent cutout around the curved share arrow. -->
+    <group>
+        <clip-path android:pathData="M0,0H24V8.6H17.2L16.1,11.9H13.8C10.8,11.9 8.1,14.2 8.1,17.6C8.1,20 9.5,22 12,24H0Z" />
+        <group
+            android:scaleX="0.88"
+            android:scaleY="0.88"
+            android:translateX="-0.6"
+            android:translateY="-0.6">
+            <path
+                android:pathData="M9.175,13.825Q10.35,15 12,15t2.825,-1.175T16,11t-1.175,-2.825T12,7 9.175,8.175 8,11t1.175,2.825m4.237,-1.412A1.93,1.93 0,0 1,12 13q-0.825,0 -1.412,-0.588A1.93,1.93 0,0 1,10 11q0,-0.825 0.588,-1.412A1.93,1.93 0,0 1,12 9q0.825,0 1.412,0.588Q14,10.175 14,11t-0.588,1.412"
+                android:fillColor="#FF000000" />
+            <path
+                android:pathData="M22,12c0,5.523 -4.477,10 -10,10S2,17.523 2,12 6.477,2 12,2s10,4.477 10,10m-2,0a8,8 0,1 0,-16 0,8 8,0 0,0 16,0"
+                android:fillColor="#FF000000" />
+            <path
+                android:pathData="M16.23,18.792a13,13 0,0 0,-1.455 -0.455,11.6 11.6,0 0,0 -5.55,0q-0.73,0.18 -1.455,0.455a8,8 0,0 1,-1.729 -1.454q1.336,-0.618 2.709,-0.95A13.8,13.8 0,0 1,12 16q1.65,0 3.25,0.387 1.373,0.333 2.709,0.95a8,8 0,0 1,-1.73 1.455"
+                android:fillColor="#FF000000" />
+        </group>
+    </group>
+    <group
+        android:scaleX="0.76"
+        android:scaleY="0.76"
+        android:translateX="7"
+        android:translateY="7.2">
+        <path
+            android:pathData="M14.597,5.708a1.004,1.004 0,0 1,0 -1.416,0.996 0.996,0 0,1 1.412,0l4.699,4.714c0.39,0.391 0.39,1.025 0,1.416l-4.7,4.714a0.996,0.996 0,0 1,-1.411 0,1.004 1.004,0 0,1 0,-1.416l3.043,-3.053H8.487c-1.888,0 -3.485,1.604 -3.485,3.666C5.002,16.396 6.599,18 8.487,18h2.093a1,1 0,1 1,0 2H8.487c-3.067,0 -5.485,-2.575 -5.485,-5.667S5.42,8.667 8.487,8.667h9.059z"
+            android:fillColor="#FF000000" />
+    </group>
+</vector>
