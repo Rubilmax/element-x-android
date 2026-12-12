@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -34,6 +35,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.UnableToDecry
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
@@ -45,12 +49,16 @@ class DefaultPinnedMessagesBannerFormatter(
 ) : PinnedMessagesBannerFormatter {
     // EventContent has many subtypes, all the other ones are rendered as unsupported events
     @Suppress("ElseCaseInsteadOfExhaustiveWhen")
-    override fun format(event: EventTimelineItem): CharSequence {
+    override fun format(event: EventTimelineItem, showMediaIcons: Boolean): CharSequence {
         return when (val content = event.content) {
-            is MessageContent -> processMessageContents(event, content)
+            is MessageContent -> processMessageContents(event, content, showMediaIcons)
             is StickerContent -> {
                 val text = content.body ?: content.filename
-                text.prefixWith(CommonStrings.common_sticker)
+                if (showMediaIcons) {
+                    content.bestDescription.mediaSummaryText(sp.getString(CommonStrings.common_sticker))
+                } else {
+                    text.prefixWith(CommonStrings.common_sticker)
+                }
             }
             is UnableToDecryptContent -> {
                 sp.getString(CommonStrings.common_waiting_for_decryption_key)
@@ -70,6 +78,7 @@ class DefaultPinnedMessagesBannerFormatter(
     private fun processMessageContents(
         event: EventTimelineItem,
         messageContent: MessageContent,
+        showMediaIcons: Boolean,
     ): CharSequence {
         return when (val messageType: MessageType = messageContent.type) {
             is EmoteMessageType -> {
@@ -80,13 +89,14 @@ class DefaultPinnedMessagesBannerFormatter(
                 messageType.toPlainText(permalinkParser)
             }
             is VideoMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_video)
+                messageType.formatMedia(CommonStrings.common_video, showMediaIcons)
             }
             is ImageMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_image)
+                val mediaType = MediaSummaryType.forImage(messageType.info?.mimetype, messageType.filename)
+                messageType.formatMedia(mediaType.label, showMediaIcons)
             }
             is StickerMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_sticker)
+                messageType.formatMedia(CommonStrings.common_sticker, showMediaIcons)
             }
             is LocationMessageType -> {
                 messageType.body.prefixWith(CommonStrings.common_shared_location)
@@ -108,11 +118,24 @@ class DefaultPinnedMessagesBannerFormatter(
                 messageType.body
             }
             is GalleryMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_gallery)
+                val text = messageType.toPlainText(permalinkParser)
+                if (showMediaIcons && messageType.mediaSummaryTypes().isNotEmpty()) {
+                    text.mediaSummaryText(sp.getString(CommonStrings.common_gallery))
+                } else {
+                    text.prefixWith(CommonStrings.common_gallery)
+                }
             }
             is NoticeMessageType -> {
                 messageType.toPlainText(permalinkParser)
             }
+        }
+    }
+
+    private fun MessageTypeWithAttachment.formatMedia(@StringRes label: Int, showMediaIcons: Boolean): CharSequence {
+        return if (showMediaIcons) {
+            toPlainText(permalinkParser, default = "").mediaSummaryText(sp.getString(label))
+        } else {
+            toPlainText(permalinkParser).prefixWith(label)
         }
     }
 

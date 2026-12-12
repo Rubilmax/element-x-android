@@ -48,7 +48,6 @@ data class ImageMessageType(
     val info: ImageInfo?
 ) : MessageTypeWithAttachment
 
-// FIXME This is never used in production code.
 data class StickerMessageType(
     override val filename: String,
     override val caption: String?,

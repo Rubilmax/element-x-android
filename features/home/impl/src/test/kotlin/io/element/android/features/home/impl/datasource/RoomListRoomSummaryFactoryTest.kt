@@ -26,6 +26,7 @@ import io.element.android.libraries.matrix.test.room.aRemoteLatestEvent
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import org.junit.Test
 
 class RoomListRoomSummaryFactoryTest {
@@ -60,9 +61,9 @@ class RoomListRoomSummaryFactoryTest {
         val received = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(video, isOwn = false)))
 
         assertThat((sent.latestEvent as LatestEvent.Synced).isOwnMessage).isTrue()
-        assertThat(sent.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.IMAGE)
+        assertThat(sent.latestEvent.mediaTypes).containsExactly(MediaSummaryType.IMAGE)
         assertThat((received.latestEvent as LatestEvent.Synced).isOwnMessage).isFalse()
-        assertThat(received.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.VIDEO)
+        assertThat(received.latestEvent.mediaTypes).containsExactly(MediaSummaryType.VIDEO)
     }
 
     @Test
@@ -71,12 +72,13 @@ class RoomListRoomSummaryFactoryTest {
         val source = MediaSource("mxc://example.com/media")
         val image = GalleryItemType.Image(ImageMessageType("image.jpg", null, null, source, null))
         val video = GalleryItemType.Video(VideoMessageType("video.mp4", null, null, source, null))
-        val content = aMessageContent(messageType = GalleryMessageType("Weekend highlights", null, listOf(video, image, image)))
+        val gif = GalleryItemType.Image(ImageMessageType("animation.GIF", null, null, source, null))
+        val content = aMessageContent(messageType = GalleryMessageType("Weekend highlights", null, listOf(video, gif, image, gif)))
 
         val room = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aLocalLatestEvent(content, isSending = true)))
 
         assertThat(room.latestEvent).isInstanceOf(LatestEvent.Sending::class.java)
-        assertThat(room.latestEvent.mediaTypes).containsExactly(LatestEvent.MediaType.IMAGE, LatestEvent.MediaType.VIDEO).inOrder()
+        assertThat(room.latestEvent.mediaTypes).containsExactly(MediaSummaryType.IMAGE, MediaSummaryType.VIDEO, MediaSummaryType.GIF).inOrder()
     }
 
     @Test
