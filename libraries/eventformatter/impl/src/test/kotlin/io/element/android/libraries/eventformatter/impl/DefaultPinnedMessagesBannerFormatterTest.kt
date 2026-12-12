@@ -140,7 +140,7 @@ class DefaultPinnedMessagesBannerFormatterTest : RobolectricTest() {
             gif.copy(caption = "A moving image") to "A moving image",
             gif.copy(caption = source.safeUrl) to "GIF",
             GalleryMessageType("Weekend", null, listOf(GalleryItemType.Image(gif))) to "Weekend",
-            GalleryMessageType("Notes", null, listOf(GalleryItemType.File(file))) to "Gallery: Notes",
+            GalleryMessageType("Notes", null, listOf(GalleryItemType.File(file))) to "Notes",
         )
         for ((type, expected) in cases) {
             val event = createRoomEvent(false, null, aMessageContent(messageType = type))

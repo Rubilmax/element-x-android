@@ -12,6 +12,7 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -202,6 +203,7 @@ fun TimelineItemEventRow(
     modifier: Modifier = Modifier,
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
+    allowMediaBubbleClick: Boolean = false,
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit = { contentModifier, onContentLayoutChange ->
         // Only pass down a custom clickable lambda if the content can be clicked separately
         val onContentClick = onEventClick.takeUnless { event.isWholeContentClickable }
@@ -242,7 +244,7 @@ fun TimelineItemEventRow(
         IntOffset(x = selectionSlide() - SELECTION_COLUMN_WIDTH.roundToPx() - selectionContentOffset().x, y = 0)
     }
 
-    val onContentClick = if (event.mustBeProtected()) {
+    val onContentClick = if (event.mustBeProtected() && !allowMediaBubbleClick) {
         // In this case, let the content handle the click
         {}
     } else {
@@ -300,6 +302,7 @@ fun TimelineItemEventRow(
                         timelineRoomInfo = timelineRoomInfo,
                         interactionSource = interactionSource,
                         onContentClick = onContentClick,
+                        onMediaTimestampClick = onContentClick.takeIf { allowMediaBubbleClick },
                         onLongClick = onLongClick,
                         inReplyToClick = ::inReplyToClick,
                         onUserDataClick = ::onUserDataClick,
@@ -338,6 +341,7 @@ fun TimelineItemEventRow(
                 timelineRoomInfo = timelineRoomInfo,
                 interactionSource = interactionSource,
                 onContentClick = onContentClick,
+                onMediaTimestampClick = onContentClick.takeIf { allowMediaBubbleClick },
                 onLongClick = onLongClick,
                 inReplyToClick = ::inReplyToClick,
                 onUserDataClick = ::onUserDataClick,
@@ -546,6 +550,7 @@ private fun TimelineItemEventRowContent(
     timelineRoomInfo: TimelineRoomInfo,
     interactionSource: MutableInteractionSource,
     onContentClick: () -> Unit,
+    onMediaTimestampClick: (() -> Unit)?,
     onLongClick: () -> Unit,
     inReplyToClick: () -> Unit,
     onUserDataClick: () -> Unit,
@@ -629,6 +634,7 @@ private fun TimelineItemEventRowContent(
                 event = event,
                 timelineMode = timelineMode,
                 timelineProtectionState = timelineProtectionState,
+                onMediaTimestampClick = onMediaTimestampClick,
                 onMessageLongClick = onLongClick,
                 inReplyToClick = inReplyToClick,
                 eventSink = eventSink,
@@ -808,6 +814,7 @@ private fun MessageEventBubbleContent(
     event: TimelineItem.Event,
     timelineMode: Timeline.Mode,
     timelineProtectionState: TimelineProtectionState,
+    onMediaTimestampClick: (() -> Unit)?,
     onMessageLongClick: () -> Unit,
     inReplyToClick: () -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
@@ -817,10 +824,6 @@ private fun MessageEventBubbleContent(
     bubbleModifier: Modifier = Modifier,
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
 ) {
-    // Long clicks are not not automatically propagated from a `clickable`
-    // to its `combinedClickable` parent so we do it manually
-    fun onTimestampLongClick() = onMessageLongClick()
-
     @Composable
     fun ThreadDecoration(
         modifier: Modifier = Modifier
@@ -858,12 +861,24 @@ private fun MessageEventBubbleContent(
             TimestampPosition.Overlay ->
                 Box(modifier, contentAlignment = Alignment.Center) {
                     movableContent {}
+                    // This is the message tap target when a photo or video fills the bubble.
+                    val timestampClickModifier = if (onMediaTimestampClick != null && !event.failedToSend && event.messageShield == null) {
+                        Modifier.combinedClickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClick = onMediaTimestampClick,
+                            onLongClick = onMessageLongClick,
+                        )
+                    } else {
+                        Modifier
+                    }
                     TimelineEventTimestampView(
                         event = event,
                         eventSink = timestampEventSink,
                         modifier = Modifier
                             // Outer padding
                             .padding(horizontal = 4.dp, vertical = 4.dp)
+                            .then(timestampClickModifier)
                             .background(ElementTheme.colors.bgSubtleSecondary, RoundedCornerShape(10.0.dp))
                             .align(Alignment.BottomEnd)
                             // Inner padding

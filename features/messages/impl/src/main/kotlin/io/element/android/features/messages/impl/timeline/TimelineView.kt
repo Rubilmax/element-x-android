@@ -153,6 +153,7 @@ fun TimelineView(
     forceJumpToReadMarkerVisibility: Boolean = false,
     nestedScrollConnection: NestedScrollConnection = rememberNestedScrollInteropConnection(),
     floatingDateTopOffset: Dp = 0.dp,
+    onMediaClick: (TimelineItem.Event) -> Unit = onContentClick,
 ) {
     fun clearFocusRequestState() {
         state.eventSink(TimelineEvent.ClearFocusRequestState)
@@ -296,6 +297,9 @@ fun TimelineView(
                         onLinkLongClick = ::onLinkLongClick,
                         onContentClick = { event ->
                             if (state.canSelect(event)) onToggleSelection(event) else onContentClick(event)
+                        },
+                        onMediaClick = { event ->
+                            if (state.canSelect(event)) onToggleSelection(event) else onMediaClick(event)
                         },
                         onGalleryItemClick = onGalleryItemClick,
                         onLongClick = { event ->

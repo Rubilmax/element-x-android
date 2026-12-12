@@ -131,16 +131,17 @@ sealed interface TimelineItem {
 
         val isSticker: Boolean = content is TimelineItemStickerContent
 
+        val isImageOrVideo: Boolean = content is TimelineItemImageContent || content is TimelineItemVideoContent
+
         val isRemote = eventId != null
 
         /** Whether a click on any part of the event bubble should trigger the 'onContentClick' callback.
          *
-         *  This is `true` for all events except for visual media events with a caption or formatted caption.
+         *  Images, videos, and galleries have their own click targets.
          */
         val isWholeContentClickable = when (content) {
             is TimelineItemStickerContent -> content.formattedCaption == null && content.caption == null
-            is TimelineItemImageContent -> content.formattedCaption == null && content.caption == null
-            is TimelineItemVideoContent -> content.formattedCaption == null && content.caption == null
+            is TimelineItemImageContent, is TimelineItemVideoContent -> false
             is TimelineItemGalleryContent -> false
             is TimelineItemAttachmentsContent -> false
             is TimelineItemTextBasedContent,

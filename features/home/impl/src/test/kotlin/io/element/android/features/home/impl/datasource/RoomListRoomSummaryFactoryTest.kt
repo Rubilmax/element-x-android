@@ -138,13 +138,13 @@ class RoomListRoomSummaryFactoryTest {
     }
 
     @Test
-    fun `galleries containing only files have no image or video icon`() {
+    fun `galleries containing only files show a file icon`() {
         val source = MediaSource("mxc://example.com/media")
         val file = GalleryItemType.File(FileMessageType("document.pdf", null, null, source, null))
         val content = aMessageContent(messageType = GalleryMessageType("Documents", null, listOf(file)))
         val room = aRoomListRoomSummaryFactory().create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(content)))
 
-        assertThat(room.latestEvent.mediaTypes).isEmpty()
+        assertThat(room.latestEvent.mediaTypes).containsExactly(MediaSummaryType.FILE)
     }
 
     @Test

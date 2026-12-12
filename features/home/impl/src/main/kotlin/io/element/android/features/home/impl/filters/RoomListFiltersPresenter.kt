@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.home.impl.filters.selection.FilterSelectionStrategy
 import io.element.android.libraries.architecture.Presenter
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 
 @Inject
@@ -37,6 +38,7 @@ class RoomListFiltersPresenter(
         return RoomListFiltersState(
             filterSelectionStates = filters.toImmutableList(),
             eventSink = ::handleEvent,
+            roomCounts = persistentMapOf(),
         )
     }
 }
