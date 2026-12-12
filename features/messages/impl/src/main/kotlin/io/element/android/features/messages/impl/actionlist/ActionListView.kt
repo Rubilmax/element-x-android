@@ -75,6 +75,7 @@ import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUser
 import io.element.android.features.messages.impl.timeline.a11y.a11yReactionAction
 import io.element.android.features.messages.impl.timeline.components.MessageShieldView
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.GalleryItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAudioContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEncryptedContent
@@ -108,10 +109,15 @@ import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.hide
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
 import io.element.android.libraries.matrix.ui.messages.sender.SenderName
 import io.element.android.libraries.matrix.ui.messages.sender.SenderNameMode
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableSet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -328,8 +334,25 @@ private fun MessageSummary(
     val contentStyle = ElementTheme.typography.fontBodyMdRegular.copy(color = ElementTheme.colors.textSecondary)
 
     @Composable
+    @Suppress("ElseCaseInsteadOfExhaustiveWhen")
     fun ContentForBody(body: String) {
-        Text(body, style = contentStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val mediaTypes = when (val messageContent = event.content) {
+            is TimelineItemImageContent -> persistentSetOf(MediaSummaryType.forImage(messageContent.mimeType, messageContent.filename))
+            is TimelineItemVideoContent -> persistentSetOf(MediaSummaryType.VIDEO)
+            is TimelineItemStickerContent -> persistentSetOf(MediaSummaryType.STICKER)
+            is TimelineItemGalleryContent -> messageContent.items.mapNotNull { item ->
+                when (item.type) {
+                    GalleryItem.Type.Image -> MediaSummaryType.forImage(item.mimeType, item.filename)
+                    GalleryItem.Type.Video -> MediaSummaryType.VIDEO
+                    GalleryItem.Type.Audio, GalleryItem.Type.File -> null
+                }
+            }.toImmutableSet()
+            else -> persistentSetOf()
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaSummaryIcons(mediaTypes)
+            Text(body, style = contentStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 
     val context = LocalContext.current
@@ -350,7 +373,7 @@ private fun MessageSummary(
             content = { ContentForBody(body) }
         }
         is TimelineItemImageContent -> {
-            content = { ContentForBody(event.content.bestDescription) }
+            content = { ContentForBody(event.content.caption.orEmpty().mediaSummaryText(textContent)) }
         }
         is TimelineItemGalleryContent -> {
             content = { ContentForBody(event.content.body) }
@@ -359,10 +382,10 @@ private fun MessageSummary(
             content = { ContentForBody(event.content.body) }
         }
         is TimelineItemStickerContent -> {
-            content = { ContentForBody(event.content.bestDescription) }
+            content = { ContentForBody(event.content.bestDescription.mediaSummaryText(textContent)) }
         }
         is TimelineItemVideoContent -> {
-            content = { ContentForBody(event.content.bestDescription) }
+            content = { ContentForBody(event.content.caption.orEmpty().mediaSummaryText(textContent)) }
         }
         is TimelineItemFileContent -> {
             content = { ContentForBody(event.content.bestDescription) }

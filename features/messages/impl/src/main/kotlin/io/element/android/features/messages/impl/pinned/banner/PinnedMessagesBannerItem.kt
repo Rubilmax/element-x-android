@@ -10,8 +10,12 @@ package io.element.android.features.messages.impl.pinned.banner
 
 import androidx.compose.ui.text.AnnotatedString
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 data class PinnedMessagesBannerItem(
     val eventId: EventId,
     val formatted: AnnotatedString,
+    val mediaTypes: ImmutableSet<MediaSummaryType> = persistentSetOf(),
 )

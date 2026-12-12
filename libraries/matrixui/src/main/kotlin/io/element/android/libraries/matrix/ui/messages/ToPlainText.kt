@@ -40,6 +40,13 @@ fun MessageTypeWithAttachment.toPlainText(
     return plainTextFromFormatted ?: caption ?: default
 }
 
+private val standaloneMediaLink = Regex("(?:https?|mxc)://\\S+", RegexOption.IGNORE_CASE)
+
+fun String.mediaSummaryText(fallback: String): String {
+    val text = trim()
+    return text.takeUnless { it.isEmpty() || standaloneMediaLink.matches(it) } ?: fallback
+}
+
 /**
  * Converts the HTML string in [FormattedBody.body] to a plain text representation by parsing it and removing all formatting.
  * If the message is not formatted or the format is not [MessageFormat.HTML] we return `null`.

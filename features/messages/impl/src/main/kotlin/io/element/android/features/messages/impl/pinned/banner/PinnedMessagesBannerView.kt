@@ -59,8 +59,12 @@ import io.element.android.libraries.designsystem.theme.pinnedMessageBannerBorder
 import io.element.android.libraries.designsystem.theme.pinnedMessageBannerIndicator
 import io.element.android.libraries.designsystem.utils.annotatedTextWithBold
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.services.analytics.compose.LocalAnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 @Composable
 fun PinnedMessagesBannerView(
@@ -124,6 +128,7 @@ private fun PinnedMessagesBannerRow(
             index = state.currentPinnedMessageIndex(),
             totalCount = state.pinnedMessagesCount(),
             message = state.formattedMessage(),
+            mediaTypes = (state as? PinnedMessagesBannerState.Loaded)?.currentPinnedMessage?.mediaTypes ?: persistentSetOf(),
             modifier = Modifier.weight(1f)
         )
         ViewAllButton(
@@ -235,6 +240,7 @@ private fun PinnedMessageItem(
     index: Int,
     totalCount: Int,
     message: AnnotatedString?,
+    mediaTypes: ImmutableSet<MediaSummaryType>,
     modifier: Modifier = Modifier,
 ) {
     val countMessage = stringResource(id = R.string.screen_room_pinned_banner_indicator, index + 1, totalCount)
@@ -253,13 +259,16 @@ private fun PinnedMessageItem(
             )
         }
         if (message != null) {
-            Text(
-                text = message,
-                style = ElementTheme.typography.fontBodyMdRegular,
-                color = ElementTheme.colors.textPrimary,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MediaSummaryIcons(mediaTypes)
+                Text(
+                    text = message,
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textPrimary,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

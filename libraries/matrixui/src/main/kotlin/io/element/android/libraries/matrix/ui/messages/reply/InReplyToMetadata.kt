@@ -41,6 +41,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailInfo
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToMetadata.Text
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToMetadata.Thumbnail
 import io.element.android.libraries.ui.strings.CommonPlurals
@@ -76,7 +77,7 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
             AttachmentThumbnailInfo(
                 thumbnailSource = (type.info?.thumbnailSource ?: type.source).takeUnless { hideImage },
                 textContent = type.formattedCaption?.let { textContent } ?: eventContent.body,
-                type = AttachmentThumbnailType.Image,
+                type = AttachmentThumbnailType.forImage(type.info?.mimetype, type.filename),
                 blurHash = type.info?.blurhash,
             )
         )
@@ -141,8 +142,8 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                 }
                 val type = when (firstMediaItem) {
                     is GalleryItemType.Video -> AttachmentThumbnailType.Video
+                    is GalleryItemType.Image -> AttachmentThumbnailType.forImage(firstMediaItem.content.info?.mimetype, firstMediaItem.content.filename)
                     null,
-                    is GalleryItemType.Image,
                     is GalleryItemType.Audio,
                     is GalleryItemType.File,
                     is GalleryItemType.Other -> AttachmentThumbnailType.Image
@@ -169,17 +170,24 @@ internal fun InReplyToDetails.Ready.metadata(hideImage: Boolean): InReplyToMetad
                 )
             }
         }
+        is StickerMessageType -> Thumbnail(
+            AttachmentThumbnailInfo(
+                thumbnailSource = (type.info?.thumbnailSource ?: type.source).takeUnless { hideImage },
+                textContent = textContent ?: eventContent.body,
+                type = AttachmentThumbnailType.Sticker,
+                blurHash = type.info?.blurhash,
+            )
+        )
         is EmoteMessageType,
         is NoticeMessageType,
         is TextMessageType,
-        is OtherMessageType,
-        is StickerMessageType -> Text(textContent ?: eventContent.body)
+        is OtherMessageType -> Text(textContent ?: eventContent.body)
     }
     is StickerContent -> Thumbnail(
         AttachmentThumbnailInfo(
             thumbnailSource = eventContent.source.takeUnless { hideImage },
-            textContent = eventContent.body,
-            type = AttachmentThumbnailType.Image,
+            textContent = eventContent.bestDescription.mediaSummaryText("").ifEmpty { stringResource(CommonStrings.common_sticker) },
+            type = AttachmentThumbnailType.Sticker,
             blurHash = eventContent.info.blurhash,
         )
     )

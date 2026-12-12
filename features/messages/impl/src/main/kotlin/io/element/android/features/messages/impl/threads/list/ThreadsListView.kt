@@ -69,6 +69,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetail
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.persistentListOf
@@ -246,6 +248,7 @@ private fun ThreadListItemRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                MediaSummaryIcons(rootEvent.content.mediaSummaryTypes())
                 Text(
                     modifier = Modifier.weight(1f),
                     text = threadItem.rootEventText.orEmpty(),
@@ -314,6 +317,7 @@ private fun ThreadListItemRow(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
+                    MediaSummaryIcons(latestEvent.content.mediaSummaryTypes())
                     Text(
                         text = threadItem.latestEventText.orEmpty(),
                         style = ElementTheme.typography.fontBodySmRegular,

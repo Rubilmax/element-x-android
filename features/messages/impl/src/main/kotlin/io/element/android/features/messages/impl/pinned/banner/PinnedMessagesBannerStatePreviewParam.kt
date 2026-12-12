@@ -11,6 +11,8 @@ package io.element.android.features.messages.impl.pinned.banner
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import kotlinx.collections.immutable.persistentSetOf
 import kotlin.random.Random
 
 internal class PinnedMessagesBannerStatePreviewParam : PreviewParameterProvider<PinnedMessagesBannerState> {
@@ -31,6 +33,13 @@ internal class PinnedMessagesBannerStatePreviewParam : PreviewParameterProvider<
             aLoadedPinnedMessagesBannerState(knownPinnedMessagesCount = 5, currentPinnedMessageIndex = 2),
             aLoadedPinnedMessagesBannerState(knownPinnedMessagesCount = 5, currentPinnedMessageIndex = 3),
             aLoadedPinnedMessagesBannerState(knownPinnedMessagesCount = 5, currentPinnedMessageIndex = 4),
+            aLoadedPinnedMessagesBannerState(
+                currentPinnedMessage = PinnedMessagesBannerItem(
+                    eventId = EventId("\$gif"),
+                    formatted = AnnotatedString("GIF"),
+                    mediaTypes = persistentSetOf(MediaSummaryType.GIF),
+                ),
+            ),
         )
 }
 

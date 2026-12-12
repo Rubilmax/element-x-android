@@ -23,6 +23,10 @@ open class AttachmentThumbnailInfoPreviewParam : PreviewParameterProvider<Attach
             anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Location),
             anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Voice),
             anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Poll),
+            anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Gif),
+            anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Sticker),
+            anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Gif, blurHash = A_BLUR_HASH),
+            anAttachmentThumbnailInfo(type = AttachmentThumbnailType.Sticker, blurHash = A_BLUR_HASH),
         )
 }
 

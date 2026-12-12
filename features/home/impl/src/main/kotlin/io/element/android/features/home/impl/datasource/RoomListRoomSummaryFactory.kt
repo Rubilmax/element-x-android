@@ -22,18 +22,13 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
-import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
-import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
-import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.model.dmUserStatus
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toInviteSender
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableSet
 
 @Inject
 class RoomListRoomSummaryFactory(
@@ -105,7 +100,7 @@ class RoomListRoomSummaryFactory(
                 if (latestEvent.isSending) {
                     LatestEvent.Sending(
                         content = roomLatestEventFormatter.format(latestEvent, dm, showIcons = true).orEmpty(),
-                        mediaTypes = latestEvent.content.mediaTypes(),
+                        mediaTypes = latestEvent.content.mediaSummaryTypes(),
                     )
                 } else {
                     LatestEvent.Error
@@ -114,21 +109,11 @@ class RoomListRoomSummaryFactory(
             is LatestEventValue.Remote -> {
                 LatestEvent.Synced(
                     content = roomLatestEventFormatter.format(latestEvent, dm, showIcons = true).orEmpty(),
-                    isOwnMessage = latestEvent.isOwn && latestEvent.content is MessageContent,
-                    mediaTypes = latestEvent.content.mediaTypes(),
+                    isOwnMessage = latestEvent.isOwn && (latestEvent.content is MessageContent || latestEvent.content is StickerContent),
+                    mediaTypes = latestEvent.content.mediaSummaryTypes(),
                 )
             }
             is LatestEventValue.RoomInvite -> LatestEvent.None
         }
-    }
-
-    private fun EventContent.mediaTypes() = when (val type = (this as? MessageContent)?.type) {
-        is ImageMessageType -> persistentSetOf(LatestEvent.MediaType.IMAGE)
-        is VideoMessageType -> persistentSetOf(LatestEvent.MediaType.VIDEO)
-        is GalleryMessageType -> buildSet {
-            if (type.items.any { it is GalleryItemType.Image }) add(LatestEvent.MediaType.IMAGE)
-            if (type.items.any { it is GalleryItemType.Video }) add(LatestEvent.MediaType.VIDEO)
-        }.toImmutableSet()
-        else -> persistentSetOf()
     }
 }

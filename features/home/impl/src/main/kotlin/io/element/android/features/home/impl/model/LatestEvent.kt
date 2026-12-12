@@ -8,32 +8,28 @@
 package io.element.android.features.home.impl.model
 
 import androidx.compose.runtime.Immutable
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 
 @Immutable
 sealed interface LatestEvent {
-    val mediaTypes: ImmutableSet<MediaType> get() = persistentSetOf()
+    val mediaTypes: ImmutableSet<MediaSummaryType> get() = persistentSetOf()
 
     data object None : LatestEvent
 
     data class Synced(
         val content: CharSequence?,
         val isOwnMessage: Boolean = false,
-        override val mediaTypes: ImmutableSet<MediaType> = persistentSetOf(),
+        override val mediaTypes: ImmutableSet<MediaSummaryType> = persistentSetOf(),
     ) : LatestEvent
 
     data class Sending(
         val content: CharSequence?,
-        override val mediaTypes: ImmutableSet<MediaType> = persistentSetOf(),
+        override val mediaTypes: ImmutableSet<MediaSummaryType> = persistentSetOf(),
     ) : LatestEvent
 
     data object Error : LatestEvent
-
-    enum class MediaType {
-        IMAGE,
-        VIDEO,
-    }
 
     fun content(): CharSequence? {
         return when (this) {

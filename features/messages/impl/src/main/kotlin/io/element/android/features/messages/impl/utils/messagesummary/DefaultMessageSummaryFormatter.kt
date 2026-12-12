@@ -34,6 +34,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.di.annotations.ApplicationContext
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @ContributesBinding(RoomScope::class)
@@ -54,7 +55,7 @@ class DefaultMessageSummaryFormatter(
             is TimelineItemPollContent -> content.question
             is TimelineItemVoiceContent -> context.getString(CommonStrings.common_voice_message)
             is TimelineItemUnknownContent -> context.getString(CommonStrings.common_unsupported_event)
-            is TimelineItemImageContent -> context.getString(CommonStrings.common_image)
+            is TimelineItemImageContent -> context.getString(MediaSummaryType.forImage(content.mimeType, content.filename).label)
             is TimelineItemStickerContent -> context.getString(CommonStrings.common_sticker)
             is TimelineItemVideoContent -> context.getString(CommonStrings.common_video)
             is TimelineItemFileContent -> context.getString(CommonStrings.common_file)

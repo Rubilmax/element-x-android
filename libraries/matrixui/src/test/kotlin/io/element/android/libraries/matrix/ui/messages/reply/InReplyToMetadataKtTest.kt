@@ -142,7 +142,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                     attachmentThumbnailInfo = AttachmentThumbnailInfo(
                         thumbnailSource = aMediaSource(url = "url"),
                         textContent = "body",
-                        type = AttachmentThumbnailType.Image,
+                        type = AttachmentThumbnailType.Sticker,
                         blurHash = A_BLUR_HASH,
                     )
                 )
@@ -168,7 +168,7 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                     attachmentThumbnailInfo = AttachmentThumbnailInfo(
                         thumbnailSource = null,
                         textContent = "body",
-                        type = AttachmentThumbnailType.Image,
+                        type = AttachmentThumbnailType.Sticker,
                         blurHash = A_BLUR_HASH,
                     )
                 )
