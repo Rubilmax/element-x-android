@@ -70,6 +70,7 @@ data class RoomInfo(
      * notification settings.
      */
     val numUnreadMentions: Long,
+    /** The DM contact or the members selected for a group room avatar. */
     val heroes: ImmutableList<MatrixUser>,
     val pinnedEventIds: ImmutableList<EventId>,
     val creators: ImmutableList<UserId>,

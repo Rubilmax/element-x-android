@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.impl.user.into
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import org.matrix.rustcomponents.sdk.Membership
+import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomHero
 import uniffi.matrix_sdk_base.EncryptionState
 import org.matrix.rustcomponents.sdk.Membership as RustMembership
@@ -36,7 +37,11 @@ import org.matrix.rustcomponents.sdk.RoomNotificationMode as RustRoomNotificatio
 import org.matrix.rustcomponents.sdk.RoomPowerLevels as RustRoomPowerLevels
 
 class RoomInfoMapper {
-    fun map(rustRoomInfo: RustRoomInfo): RoomInfo = rustRoomInfo.let {
+    fun map(rustRoomInfo: RustRoomInfo): RoomInfo = map(rustRoomInfo, rustRoomInfo.elementHeroes())
+
+    suspend fun map(rustRoomInfo: RustRoomInfo, room: Room): RoomInfo = map(rustRoomInfo, rustRoomInfo.elementHeroes(room))
+
+    private fun map(rustRoomInfo: RustRoomInfo, heroes: List<MatrixUser>): RoomInfo = rustRoomInfo.let {
         return RoomInfo(
             id = RoomId(it.id),
             creators = it.creators.orEmpty().map(::UserId).toImmutableList(),
@@ -68,7 +73,7 @@ class RoomInfoMapper {
             userDefinedNotificationMode = it.cachedUserDefinedNotificationMode?.map(),
             hasRoomCall = it.hasRoomCall,
             activeRoomCallParticipants = it.activeRoomCallParticipants.map(::UserId).toImmutableList(),
-            heroes = it.elementHeroes().toImmutableList(),
+            heroes = heroes.toImmutableList(),
             pinnedEventIds = it.pinnedEventIds.map(::EventId).toImmutableList(),
             isMarkedUnread = it.isMarkedUnread,
             numUnreadMessages = it.numUnreadMessages.toLong(),

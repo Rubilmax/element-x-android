@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
@@ -43,40 +45,42 @@ internal fun AvatarCluster(
     modifier: Modifier = Modifier,
     hideAvatarImages: Boolean = false,
     contentDescription: String? = null,
+    forcedAvatarSize: Dp? = null,
 ) {
-    val limitedAvatars = avatars.take(MAX_AVATAR_COUNT)
-    val numberOfAvatars = limitedAvatars.size
-    if (numberOfAvatars == 4) {
-        // Swap 2 and 3 so that the 4th avatar is at the bottom right
-        Collections.swap(limitedAvatars, 2, 3)
-    }
-    when (numberOfAvatars) {
-        0 -> {
-            error("Unsupported number of avatars: 0")
+    val limitedAvatars = remember(avatars) {
+        avatars.sortedWith(compareBy({ it.url.isNullOrBlank() }, { it.id })).take(MAX_AVATAR_COUNT).also {
+            if (it.size == MAX_AVATAR_COUNT) {
+                // Place the fourth avatar in the bottom-right slot.
+                Collections.swap(it, 2, 3)
+            }
         }
+    }
+    val numberOfAvatars = limitedAvatars.size
+    val firstAvatar = limitedAvatars.firstOrNull() ?: error("Unsupported number of avatars: 0")
+    val size = forcedAvatarSize ?: firstAvatar.size.dp
+    when (numberOfAvatars) {
         1 -> {
             InitialOrImageAvatar(
-                avatarData = limitedAvatars[0],
+                avatarData = firstAvatar,
                 hideAvatarImage = hideAvatarImages,
-                avatarShape = avatarType.avatarShape(limitedAvatars[0].size.dp),
-                forcedAvatarSize = null,
+                avatarShape = avatarType.avatarShape(size),
+                forcedAvatarSize = size,
                 modifier = modifier,
                 contentDescription = contentDescription,
             )
         }
         else -> {
-            val size = limitedAvatars.first().size
             val angle = 2 * Math.PI / numberOfAvatars
             val offsetRadius = when (numberOfAvatars) {
-                2 -> size.dp.value / 4.2
-                3 -> size.dp.value / 4.0
-                4 -> size.dp.value / 3.1
+                2 -> size.value / 4.2
+                3 -> size.value / 4.0
+                4 -> size.value / 3.1
                 else -> error("Unsupported number of heroes: $numberOfAvatars")
             }
             val heroAvatarSize = when (numberOfAvatars) {
-                2 -> size.dp / 2.2f
-                3 -> size.dp / 2.4f
-                4 -> size.dp / 2.2f
+                2 -> size / 2.2f
+                3 -> size / 2.4f
+                4 -> size / 2.2f
                 else -> error("Unsupported number of heroes: $numberOfAvatars")
             }
             val angleOffset = when (numberOfAvatars) {
@@ -87,9 +91,9 @@ internal fun AvatarCluster(
             }
             Box(
                 modifier = modifier
-                    .size(size.dp)
+                    .size(size)
                     .semantics {
-                        this.contentDescription = contentDescription.orEmpty()
+                        contentDescription?.let { this.contentDescription = it }
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -110,7 +114,7 @@ internal fun AvatarCluster(
                             avatarShape = avatarType.avatarShape(heroAvatarSize),
                             forcedAvatarSize = heroAvatarSize,
                             modifier = Modifier,
-                            contentDescription = contentDescription,
+                            contentDescription = null,
                         )
                     }
                 }
