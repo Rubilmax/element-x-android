@@ -19,6 +19,7 @@ sealed interface LatestEventValue {
         val senderId: UserId,
         val senderProfile: ProfileDetails,
         val isOwn: Boolean,
+        val isLocalEcho: Boolean = false,
     ) : LatestEventValue
 
     data class Local(

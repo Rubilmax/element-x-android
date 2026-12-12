@@ -22,6 +22,7 @@ sealed interface LatestEvent {
         val content: CharSequence?,
         val isOwnMessage: Boolean = false,
         override val mediaTypes: ImmutableSet<MediaSummaryType> = persistentSetOf(),
+        val readReceiptEventTimestamp: Long? = null,
     ) : LatestEvent
 
     data class Sending(

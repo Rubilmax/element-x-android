@@ -14,6 +14,8 @@ import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.api.RoomLatestEventFormatter
 import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
@@ -27,9 +29,19 @@ import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.model.avatarBadge
 import org.junit.Test
 
 class RoomListRoomSummaryFactoryTest {
+    @Test
+    fun `a room created by the Meta bridge shows a Messenger badge`() {
+        val info = aRoomInfo(roomCreators = listOf(UserId("@metabot:example.org")))
+
+        val room = aRoomListRoomSummaryFactory().create(aRoomSummary(info = info))
+
+        assertThat(room.avatarData.badge).isEqualTo(BridgeNetwork.Messenger.avatarBadge)
+    }
+
     @Test
     fun `a room with two members does not prefix its preview with the sender`() {
         val formatter = FakeRoomLatestEventFormatter()
@@ -51,6 +63,39 @@ class RoomListRoomSummaryFactoryTest {
     }
 
     @Test
+    fun `a bridged room with two participants omits the sender from its preview`() {
+        val formatter = FakeRoomLatestEventFormatter()
+        val factory = aRoomListRoomSummaryFactory(roomLatestEventFormatter = formatter)
+        val summary = aRoomSummary(info = aRoomInfo(isDm = false, activeMembersCount = 3))
+
+        factory.create(summary.copy(activeServiceMembersCount = 1))
+
+        assertThat(formatter.lastIsDmRoom).isTrue()
+    }
+
+    @Test
+    fun `a bridged group keeps the sender in its preview`() {
+        val formatter = FakeRoomLatestEventFormatter()
+        val factory = aRoomListRoomSummaryFactory(roomLatestEventFormatter = formatter)
+        val summary = aRoomSummary(info = aRoomInfo(isDm = false, activeMembersCount = 4))
+
+        factory.create(summary.copy(activeServiceMembersCount = 1))
+
+        assertThat(formatter.lastIsDmRoom).isFalse()
+    }
+
+    @Test
+    fun `a service member's message keeps its sender in the preview`() {
+        val formatter = FakeRoomLatestEventFormatter()
+        val factory = aRoomListRoomSummaryFactory(roomLatestEventFormatter = formatter)
+        val summary = aRoomSummary(info = aRoomInfo(isDm = false, activeMembersCount = 3))
+
+        factory.create(summary.copy(activeServiceMembersCount = 1, latestEventSenderIsServiceMember = true))
+
+        assertThat(formatter.lastIsDmRoom).isFalse()
+    }
+
+    @Test
     fun `sent image and received video previews carry their media types and sender status`() {
         val factory = aRoomListRoomSummaryFactory()
         val source = MediaSource("mxc://example.com/media")
@@ -61,9 +106,20 @@ class RoomListRoomSummaryFactoryTest {
         val received = factory.create(aRoomSummary(info = aRoomInfo(), latestEventValue = aRemoteLatestEvent(video, isOwn = false)))
 
         assertThat((sent.latestEvent as LatestEvent.Synced).isOwnMessage).isTrue()
+        assertThat(sent.latestEvent.readReceiptEventTimestamp).isEqualTo(0L)
         assertThat(sent.latestEvent.mediaTypes).containsExactly(MediaSummaryType.IMAGE)
         assertThat((received.latestEvent as LatestEvent.Synced).isOwnMessage).isFalse()
+        assertThat(received.latestEvent.readReceiptEventTimestamp).isNull()
         assertThat(received.latestEvent.mediaTypes).containsExactly(MediaSummaryType.VIDEO)
+    }
+
+    @Test
+    fun `a sent local echo keeps its check without observing receipts`() {
+        val latestEvent = aRemoteLatestEvent(isOwn = true).copy(isLocalEcho = true)
+        val room = aRoomListRoomSummaryFactory().create(aRoomSummary(info = aRoomInfo(), latestEventValue = latestEvent))
+
+        assertThat((room.latestEvent as LatestEvent.Synced).isOwnMessage).isTrue()
+        assertThat(room.latestEvent.readReceiptEventTimestamp).isNull()
     }
 
     @Test

@@ -9,8 +9,12 @@
 package io.element.android.features.home.impl
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.features.home.impl.filters.aRoomListFiltersState
+import io.element.android.features.home.impl.filters.sampleRoomCounts
+import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.roomlist.RoomListStatePreviewParam
+import io.element.android.features.home.impl.roomlist.aRoomListRoomSummaryList
 import io.element.android.features.home.impl.roomlist.aRoomListState
 import io.element.android.features.home.impl.roomlist.aRoomsContentState
 import io.element.android.features.home.impl.roomlist.generateRoomListRoomSummaryList
@@ -50,6 +54,13 @@ open class HomeStatePreviewParam : PreviewParameterProvider<HomeState> {
             ),
         ) + aHomeState(
             showMultiAccountAnnouncement = true,
+        ) + aHomeState(
+            roomListState = aRoomListState(
+                filtersState = aRoomListFiltersState(roomCounts = sampleRoomCounts),
+                contentState = aRoomsContentState(
+                    summaries = aRoomListRoomSummaryList().filter { it.displayType != RoomSummaryDisplayType.PLACEHOLDER }.toImmutableList(),
+                ),
+            ),
         )
 }
 

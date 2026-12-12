@@ -16,6 +16,7 @@ import io.element.android.features.announcement.test.FakeAnnouncementService
 import io.element.android.features.home.impl.FakeDateTimeObserver
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
+import io.element.android.features.home.impl.filters.RoomListFilter
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.model.createRoomListRoomSummary
@@ -25,6 +26,8 @@ import io.element.android.features.home.impl.search.aGlobalSearchState
 import io.element.android.features.home.impl.search.aRoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.aDisabledSpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.aSelectingSpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.aSpaceServiceFilter
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
@@ -137,6 +140,31 @@ class RoomListPresenterTest {
                 )
             )
             assertThat(withRoomsState.contentAsRooms().seenRoomInvites).containsExactly(A_ROOM_ID, A_ROOM_ID_2, A_ROOM_ID_3)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - filter badges use the full room list and update after sync`() = runTest {
+        val readRoom = aRoomSummary(roomId = A_ROOM_ID)
+        val unreadRoom = aRoomSummary(roomId = A_ROOM_ID_2, numUnreadNotifications = 2)
+        val roomList = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(readRoom)))
+        val allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(readRoom, unreadRoom)))
+        val roomListService = FakeRoomListService(createRoomListLambda = { roomList }, allRooms = allRooms)
+        val space = aSpaceServiceFilter(descendants = listOf(A_ROOM_ID_2))
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = roomListService),
+            spaceFiltersPresenter = Presenter { aSelectingSpaceFiltersState(availableFilters = listOf(space)) },
+        )
+
+        presenter.test {
+            val initial = consumeItemsUntilPredicate { it.filtersState.roomCounts.isNotEmpty() }.last()
+            assertThat(initial.filtersState.roomCounts[RoomListFilter.Unread]).isEqualTo(1)
+            assertThat((initial.spaceFiltersState as SpaceFiltersState.Selecting).roomCounts[space.spaceRoom.roomId]).isEqualTo(1)
+
+            allRooms.summaries.value = listOf(readRoom)
+            val updated = consumeItemsUntilPredicate { it.filtersState.roomCounts[RoomListFilter.Unread] == 0 }.last()
+            assertThat((updated.spaceFiltersState as SpaceFiltersState.Selecting).roomCounts[space.spaceRoom.roomId]).isEqualTo(0)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -635,17 +663,16 @@ class RoomListPresenterTest {
         )
         presenter.test {
             assertThat(announcementService.announcementsToShowFlow().first()).isEmpty()
-            skipItems(2) // Skip initial state and intermediate event for loading the value of the feature flags
-            val state = awaitItem()
+            val state = consumeItemsUntilPredicate { it.contentState is RoomListContentState.Rooms }.last()
             assertThat(state.contentAsRooms().showNewNotificationSoundBanner).isFalse()
             announcementService.emitAnnouncementsToShow(listOf(Announcement.NewNotificationSound))
-            assertThat(awaitItem().contentAsRooms().showNewNotificationSoundBanner).isTrue()
+            consumeItemsUntilPredicate { it.contentAsRooms().showNewNotificationSoundBanner }
             state.eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
             onAnnouncementDismissedResult.assertions().isCalledOnce()
                 .with(value(Announcement.NewNotificationSound))
             // Simulate service updating the value
             announcementService.emitAnnouncementsToShow(emptyList())
-            assertThat(awaitItem().contentAsRooms().showNewNotificationSoundBanner).isFalse()
+            consumeItemsUntilPredicate { !it.contentAsRooms().showNewNotificationSoundBanner }
         }
     }
 
@@ -676,18 +703,17 @@ class RoomListPresenterTest {
             sessionStore = sessionStore,
         )
         presenter.test {
-            skipItems(2) // Skip initial state and intermediate event for loading the value of the feature flags
-            val state = awaitItem()
+            val state = consumeItemsUntilPredicate { it.contentState is RoomListContentState.Rooms }.last()
             // Only one account, the banner is not displayed
             assertThat(state.contentAsRooms().showSwipeAvatarBanner).isFalse()
             sessionStore.addSession(aSessionData(sessionId = A_SESSION_ID_2.value))
-            assertThat(awaitItem().contentAsRooms().showSwipeAvatarBanner).isTrue()
+            consumeItemsUntilPredicate { it.contentAsRooms().showSwipeAvatarBanner }
             state.eventSink(RoomListEvent.DismissSwipeAvatarBanner)
             onAnnouncementDismissedResult.assertions().isCalledOnce()
                 .with(value(Announcement.SwipeAvatarToSwitchAccount))
             // Simulate service updating the value
             announcementService.emitAnnouncementsToShow(emptyList())
-            assertThat(awaitItem().contentAsRooms().showSwipeAvatarBanner).isFalse()
+            consumeItemsUntilPredicate { !it.contentAsRooms().showSwipeAvatarBanner }
         }
     }
 

@@ -14,6 +14,7 @@ import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.home.impl.datasource.RoomListRoomSummaryFactory
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
@@ -31,7 +32,7 @@ private const val PAGE_SIZE = 30
 @AssistedInject
 class RoomListSearchDataSource(
     @Assisted coroutineScope: CoroutineScope,
-    roomListService: RoomListService,
+    private val roomListService: RoomListService,
     coroutineDispatchers: CoroutineDispatchers,
     roomSummaryFactory: RoomListRoomSummaryFactory,
 ) {
@@ -47,6 +48,9 @@ class RoomListSearchDataSource(
     )
 
     val loadingState = roomList.loadingState
+
+    fun observeReadReceipts(roomId: RoomId, eventTimestamp: Long, maxProfiles: Int) =
+        roomListService.observeReadReceipts(roomId, eventTimestamp, maxProfiles)
 
     val roomSummaries: Flow<ImmutableList<RoomListRoomSummary>> = roomList.summaries
         .map { roomSummaries ->

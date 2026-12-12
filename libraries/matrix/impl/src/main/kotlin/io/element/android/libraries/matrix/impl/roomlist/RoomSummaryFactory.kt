@@ -8,14 +8,19 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.impl.room.RoomInfoMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.map
+import org.matrix.rustcomponents.sdk.MembershipState
 import org.matrix.rustcomponents.sdk.Room
+import org.matrix.rustcomponents.sdk.RoomInfo
+import org.matrix.rustcomponents.sdk.RoomMember
 import org.matrix.rustcomponents.sdk.use
+import timber.log.Timber
 import uniffi.matrix_sdk_ui.LatestEventValueLocalState
 import org.matrix.rustcomponents.sdk.LatestEventValue as RustLatestEventValue
 
@@ -24,7 +29,7 @@ class RoomSummaryFactory(
     private val roomInfoMapper: RoomInfoMapper = RoomInfoMapper(),
 ) {
     suspend fun create(room: Room): RoomSummary {
-        val roomInfo = roomInfoMapper.map(room.roomInfo())
+        val roomInfo = room.roomInfo()
         val latestEvent = room.latestEvent().use { event ->
             when (event) {
                 is RustLatestEventValue.None -> LatestEventValue.None
@@ -44,6 +49,7 @@ class RoomSummaryFactory(
                         senderId = UserId(event.sender),
                         senderProfile = event.profile.map(),
                         isOwn = true,
+                        isLocalEcho = true,
                     )
                 }
                 is RustLatestEventValue.Remote -> LatestEventValue.Remote(
@@ -60,8 +66,33 @@ class RoomSummaryFactory(
             }
         }
         return RoomSummary(
-            info = roomInfo,
+            info = roomInfoMapper.map(roomInfo),
             latestEvent = latestEvent,
+            activeServiceMembersCount = countActiveServiceMembers(room, roomInfo),
+            latestEventSenderIsServiceMember = latestEvent is LatestEventValue.Remote && latestEvent.senderId.value in roomInfo.serviceMembers,
         )
     }
+
+    private suspend fun countActiveServiceMembers(room: Room, roomInfo: RoomInfo): Long {
+        val cachedCount = minOf(roomInfo.activeServiceMembersCount, roomInfo.serviceMembers.size.toULong())
+        if (roomInfo.isDm || !roomInfo.serviceMembersCanAffectRoomPreview()) return cachedCount.toLong()
+
+        // The SDK may skip computing its count for rooms without an m.direct entry.
+        // Read local memberships to check whether the service accounts are still active.
+        return runCatchingExceptions {
+            room.knownServiceMembers().count { it.isActive() }.toLong()
+        }.onFailure {
+            Timber.w(it, "Failed to read service members for room %s", roomInfo.id)
+        }.getOrDefault(cachedCount.toLong())
+    }
 }
+
+// Only inspect membership in rooms where excluding service members could cross the two-member threshold.
+internal fun RoomInfo.serviceMembersCanAffectRoomPreview(): Boolean =
+    activeMembersCount > 2uL && activeMembersCount <= 2uL + serviceMembers.size.toULong()
+
+internal suspend fun Room.knownServiceMembers(): List<RoomMember> =
+    membersNoSync().use { members -> members.nextChunk(members.len()).orEmpty().filter { it.isServiceMember } }
+
+internal fun RoomMember.isActive(): Boolean =
+    membership == MembershipState.Join || membership == MembershipState.Invite

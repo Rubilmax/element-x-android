@@ -64,6 +64,7 @@ class RoomListSearchPresenter(
             query = searchQuery,
             results = searchResults,
             eventSink = ::handleEvent,
+            observeReadReceipts = dataSource::observeReadReceipts,
         )
     }
 }

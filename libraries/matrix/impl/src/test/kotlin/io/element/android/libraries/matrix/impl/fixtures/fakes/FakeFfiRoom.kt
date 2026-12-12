@@ -36,6 +36,7 @@ class FakeFfiRoom(
     private val roomInfo: RoomInfo = aRustRoomInfo(id = roomId.value),
     // Required to use subscribeToRoomInfoUpdates, typically the `backgroundScope` of the test.
     private val testScope: CoroutineScope? = null,
+    private val getActiveHumanMemberIds: suspend () -> List<String> = { lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -55,6 +56,14 @@ class FakeFfiRoom(
 
     override suspend fun roomInfo(): RoomInfo {
         return roomInfo
+    }
+
+    override fun activeMembersCount(): ULong {
+        return roomInfo.activeMembersCount
+    }
+
+    override suspend fun activeHumanMemberIds(): List<String> {
+        return getActiveHumanMemberIds()
     }
 
     override suspend fun latestEvent(): LatestEventValue {

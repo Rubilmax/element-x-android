@@ -14,12 +14,21 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 
 class SpaceFiltersStatePreviewParam : PreviewParameterProvider<SpaceFiltersState> {
     override val values: Sequence<SpaceFiltersState>
         get() = sequenceOf(
             aSelectingSpaceFiltersState(),
-            aSelectingSpaceFiltersState(searchQuery = "Pr")
+            aSelectingSpaceFiltersState(searchQuery = "Pr"),
+            aSelectingSpaceFiltersState(
+                roomCounts = mapOf(
+                    RoomId("!space:example.com") to 12,
+                    RoomId("!personal:example.com") to 5,
+                    RoomId("!projects:example.com") to 9,
+                    RoomId("!gaming:example.com") to 0,
+                )
+            ),
         )
 }
 
@@ -54,10 +63,12 @@ fun aSelectingSpaceFiltersState(
     ),
     searchQuery: String = "",
     eventSink: (SpaceFiltersEvent.Selecting) -> Unit = {},
+    roomCounts: Map<RoomId, Int> = emptyMap(),
 ) = SpaceFiltersState.Selecting(
     availableFilters = availableFilters.toImmutableList(),
     searchQuery = TextFieldState(searchQuery),
     eventSink = eventSink,
+    roomCounts = roomCounts.toImmutableMap(),
 )
 
 fun aSelectedSpaceFiltersState(
