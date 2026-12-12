@@ -64,11 +64,15 @@ import io.element.android.features.messages.impl.timeline.components.reactionsum
 import io.element.android.features.messages.impl.timeline.components.receipt.aReadReceiptData
 import io.element.android.features.messages.impl.timeline.components.receipt.bottomsheet.ReadReceiptBottomSheetEvent
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.libraries.emoji.impl.picker.DefaultEmojiPickerRenderer
 import io.element.android.libraries.emoji.impl.picker.anEmojiPickerState
+import io.element.android.libraries.htmlrenderer.api.DocumentNode
+import io.element.android.libraries.htmlrenderer.api.ParagraphNode
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
@@ -270,6 +274,30 @@ class MessagesViewTest : RobolectricTest() {
                 userEventPermissions = state.userEventPermissions,
                 startCollapsed = true,
             )
+        )
+    }
+
+    @Test
+    fun `tapping an image caption opens reactions and tapping the image opens the viewer`() = runAndroidComposeUiTest {
+        val caption = "Photo caption"
+        val image = aTimelineItemImageContent(caption = caption, aspectRatio = 1.5f).copy(
+            captionTree = DocumentNode(persistentListOf(ParagraphNode(AnnotatedString(caption)))),
+        )
+        assertMediaTapTargets(
+            event = aTimelineItemEvent(content = image),
+            messageText = caption,
+            mediaLabel = CommonStrings.common_image,
+            caption = caption,
+        )
+    }
+
+    @Test
+    fun `tapping an uncaptioned video's timestamp opens reactions and tapping the video opens the viewer`() = runAndroidComposeUiTest {
+        val timestamp = "12:34"
+        assertMediaTapTargets(
+            event = aTimelineItemEvent(content = aTimelineItemVideoContent()).copy(sentTime = timestamp),
+            messageText = timestamp,
+            mediaLabel = CommonStrings.common_video,
         )
     }
 
@@ -893,6 +921,31 @@ class MessagesViewTest : RobolectricTest() {
         )
         onNodeWithText("Knock requests banner").assertExists()
     }
+}
+
+private fun AndroidComposeUiTest<ComponentActivity>.assertMediaTapTargets(
+    event: TimelineItem.Event,
+    messageText: String,
+    mediaLabel: Int,
+    caption: String? = null,
+) {
+    val events = EventsRecorder<ActionListEvent>()
+    val openMedia = EnsureCalledOnceWithTwoParamsAndResult(expectedParam1 = true, expectedParam2 = event, result = true)
+    val state = aMessagesState(
+        timelineState = aTimelineState(timelineItems = persistentListOf(event), useNewTimelineEventRenderer = true),
+        actionListState = anActionListState(eventSink = events),
+    )
+    setMessagesView(state = state, onEventClick = openMedia)
+
+    val label = checkNotNull(activity).getString(mediaLabel)
+    val mediaDescription = caption?.let { "$label: $it" } ?: label
+    // The aligned timestamp layout can also compose a copy to measure offscreen.
+    onAllNodesWithText(messageText, useUnmergedTree = true).onFirst().assertIsDisplayed().performTouchInput { click() }
+    mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+    onAllNodesWithContentDescription(mediaDescription, useUnmergedTree = true).onFirst().assertIsDisplayed().performTouchInput { click() }
+
+    openMedia.assertSuccess()
+    events.assertSingle(ActionListEvent.ComputeForMessage(event, state.userEventPermissions, startCollapsed = true))
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
