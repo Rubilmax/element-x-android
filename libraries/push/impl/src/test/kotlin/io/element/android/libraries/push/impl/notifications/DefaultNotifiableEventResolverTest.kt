@@ -264,7 +264,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "Video")
+            aNotifiableMessageEvent(body = "🎥 Video")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }
@@ -308,7 +308,7 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "Image")
+            aNotifiableMessageEvent(body = "🖼️ Image")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
     }
@@ -330,9 +330,31 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
         val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
         val expectedResult = ResolvedPushEvent.Event(
-            aNotifiableMessageEvent(body = "Sticker")
+            aNotifiableMessageEvent(body = "🏷️ Sticker")
         )
         assertThat(result.getEvent(request)).isEqualTo(Result.success(expectedResult))
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `resolve GIF and sticker notifications without a preview`() = runTest {
+        val cases = listOf(
+            NotificationContent.MessageLike.RoomMessage(
+                senderId = A_USER_ID_2,
+                messageType = ImageMessageType("animation.gif", "Look at this", null, MediaSource("url"), null),
+            ) to "🎞️ Look at this",
+            NotificationContent.MessageLike.Sticker(A_USER_ID_2) to "🏷️ Sticker",
+        )
+        for ((content, expectedBody) in cases) {
+            val sut = createDefaultNotifiableEventResolver(
+                notificationResult = Result.success(mapOf(AN_EVENT_ID to Result.success(aNotificationData(content = content)))),
+            )
+            val request = aPushRequest(A_SESSION_ID, A_ROOM_ID, AN_EVENT_ID, "firebase")
+            val result = sut.resolveEvents(A_SESSION_ID, listOf(request))
+
+            val expected = ResolvedPushEvent.Event(aNotifiableMessageEvent(body = expectedBody))
+            assertThat(result.getEvent(request)).isEqualTo(Result.success(expected))
+        }
     }
 
     @Test
@@ -1045,7 +1067,6 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
         testNoResults(NotificationContent.MessageLike.KeyVerificationMac)
         testNoResults(NotificationContent.MessageLike.KeyVerificationDone)
         testNoResults(NotificationContent.MessageLike.ReactionContent(relatedEventId = AN_EVENT_ID_2.value))
-        testNoResults(NotificationContent.MessageLike.Sticker)
         testNoResults(NotificationContent.MessageLike.Beacon)
         testNoResults(NotificationContent.StateEvent.PolicyRuleRoom)
         testNoResults(NotificationContent.StateEvent.PolicyRuleServer)

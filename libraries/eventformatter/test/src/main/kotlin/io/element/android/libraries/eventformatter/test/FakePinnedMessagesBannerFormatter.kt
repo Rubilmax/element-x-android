@@ -14,7 +14,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventTimeline
 class FakePinnedMessagesBannerFormatter(
     val formatLambda: (event: EventTimelineItem) -> CharSequence
 ) : PinnedMessagesBannerFormatter {
-    override fun format(event: EventTimelineItem): CharSequence {
+    override fun format(event: EventTimelineItem, showMediaIcons: Boolean): CharSequence {
         return formatLambda(event)
     }
 }

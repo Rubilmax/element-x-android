@@ -29,6 +29,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.push.api.notifications.NotificationBitmapLoader
@@ -497,7 +498,7 @@ class DefaultNotificationCreator(
                         val message = MessagingStyle.Message(
                             // This text will not be rendered, but some systems does not render the image
                             // if the text is null
-                            stringProvider.getString(CommonStrings.common_image),
+                            stringProvider.getString(MediaSummaryType.forImage(event.imageMimeType, filename = "").label),
                             event.timestamp,
                             senderPerson,
                         )

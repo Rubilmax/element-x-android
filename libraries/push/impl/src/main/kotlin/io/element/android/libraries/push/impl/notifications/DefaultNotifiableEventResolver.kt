@@ -51,6 +51,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessag
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.db.PushRequest
@@ -145,6 +148,7 @@ class DefaultNotifiableEventResolver(
     private fun NotificationContent.senderIdOrNull(): UserId? = when (this) {
         is NotificationContent.MessageLike.RoomMessage -> senderId
         is NotificationContent.MessageLike.Poll -> senderId
+        is NotificationContent.MessageLike.Sticker -> senderId
         is NotificationContent.MessageLike.CallInvite -> senderId
         is NotificationContent.MessageLike.RtcNotification -> senderId
         is NotificationContent.Invite -> senderId
@@ -161,7 +165,6 @@ class DefaultNotifiableEventResolver(
         is NotificationContent.MessageLike.ReactionContent,
         NotificationContent.MessageLike.RoomEncrypted,
         is NotificationContent.MessageLike.RoomRedaction,
-        NotificationContent.MessageLike.Sticker,
         NotificationContent.MessageLike.Beacon,
         is NotificationContent.StateEvent -> null
     }
@@ -334,9 +337,25 @@ class DefaultNotifiableEventResolver(
                     )
                 }
             }
-            NotificationContent.MessageLike.Sticker -> {
-                Timber.tag(loggerTag.value).d("Ignoring notification for sticker")
-                throw NotificationResolverException.EventFilteredOut
+            is NotificationContent.MessageLike.Sticker -> {
+                val notifiableMessageEvent = buildNotifiableMessageEvent(
+                    sessionId = userId,
+                    senderId = content.senderId,
+                    roomId = roomId,
+                    eventId = eventId,
+                    threadId = threadId.takeIf { featureFlagService.isFeatureEnabled(FeatureFlags.Threads) },
+                    noisy = isNoisy,
+                    timestamp = timestamp,
+                    senderDisambiguatedDisplayName = getDisambiguatedDisplayName(content.senderId),
+                    body = MediaSummaryType.STICKER.notificationSummary(),
+                    roomName = roomDisplayName,
+                    roomIsDm = isDm,
+                    canSendMessage = canSendMessage,
+                    roomAvatarPath = roomAvatarUrl,
+                    senderAvatarPath = senderAvatarUrl,
+                    hasMentionOrReply = hasMention,
+                )
+                ResolvedPushEvent.Event(notifiableMessageEvent)
             }
             is NotificationContent.StateEvent.RoomMemberContent -> {
                 // MSC4506: the homeserver pushes knocks to users who can act on them.
@@ -423,16 +442,32 @@ class DefaultNotifiableEventResolver(
             is ImageMessageType -> if (hasImageUri) {
                 messageType.formattedCaption?.toPlainText(permalinkParser) ?: messageType.caption
             } else {
-                messageType.toPlainText(permalinkParser)
+                val mediaType = MediaSummaryType.forImage(messageType.info?.mimetype, messageType.filename)
+                mediaType.notificationSummary(messageType.toPlainText(permalinkParser, default = ""))
             }
-            is StickerMessageType -> messageType.toPlainText(permalinkParser)
+            is StickerMessageType -> MediaSummaryType.STICKER.notificationSummary(messageType.toPlainText(permalinkParser, default = ""))
             is NoticeMessageType -> messageType.toPlainText(permalinkParser)
             is TextMessageType -> messageType.toPlainText(permalinkParser = permalinkParser)
-            is VideoMessageType -> messageType.toPlainText(permalinkParser)
+            is VideoMessageType -> MediaSummaryType.VIDEO.notificationSummary(messageType.toPlainText(permalinkParser, default = ""))
             is LocationMessageType -> messageType.body
-            is GalleryMessageType -> messageType.toPlainText(permalinkParser)
+            is GalleryMessageType -> {
+                val text = messageType.toPlainText(permalinkParser)
+                val icons = messageType.mediaSummaryTypes().joinToString(" ") { it.notificationIcon() }
+                if (icons.isEmpty()) text else "$icons ${text.mediaSummaryText(stringProvider.getString(CommonStrings.common_gallery))}"
+            }
             is OtherMessageType -> messageType.body
         }
+    }
+
+    private fun MediaSummaryType.notificationSummary(caption: String = ""): String {
+        return "${notificationIcon()} ${caption.mediaSummaryText(stringProvider.getString(label))}"
+    }
+
+    private fun MediaSummaryType.notificationIcon(): String = when (this) {
+        MediaSummaryType.IMAGE -> "🖼️"
+        MediaSummaryType.VIDEO -> "🎥"
+        MediaSummaryType.GIF -> "🎞️"
+        MediaSummaryType.STICKER -> "🏷️"
     }
 
     private fun descriptionFromRoomMembershipInvite(

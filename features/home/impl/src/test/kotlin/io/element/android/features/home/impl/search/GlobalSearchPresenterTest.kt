@@ -25,12 +25,16 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.Joined
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter.NormalizedMatchRoomName
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.search.MessageSearchService
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryItemType
+import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeSdkPendingTask
@@ -41,6 +45,9 @@ import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.test.search.FakeMessageSearch
 import io.element.android.libraries.matrix.test.search.FakeMessageSearchService
 import io.element.android.libraries.matrix.test.search.FakeSearchBackfillService
+import io.element.android.libraries.matrix.test.timeline.aMessageContent
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
@@ -216,13 +223,16 @@ class GlobalSearchPresenterTest {
             initialState.queryState.edit { append("A query") }
             testScheduler.advanceUntilIdle()
 
-            messageSearch.emitResults(persistentListOf(aMessageSearchResult()))
+            val gif = GalleryItemType.Image(ImageMessageType("animation.gif", null, null, MediaSource("url"), null))
+            val gallery = aMessageSearchResult(content = aMessageContent(messageType = GalleryMessageType("Gallery", null, listOf(gif))))
+            messageSearch.emitResults(persistentListOf(gallery))
             testScheduler.advanceUntilIdle()
 
             val successState = consumeItemsUntilPredicate { it.results is AsyncData.Success }.last()
             val results = (successState.results.dataOrNull() as GlobalSearchResults.MessageSearchResults).results
             assertThat(results).hasSize(1)
-            assertThat(results.first()).isInstanceOf(MessageSearchListItem.Message::class.java)
+            val result = results.single() as MessageSearchListItem.Message
+            assertThat(result.messageSearchResult.content.mediaSummaryTypes()).containsExactly(MediaSummaryType.GIF)
             cancelAndIgnoreRemainingEvents()
         }
     }

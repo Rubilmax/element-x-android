@@ -94,6 +94,7 @@ class DefaultPinnedMessagesBannerFormatterTest : RobolectricTest() {
         val result = formatter.format(message)
         val expectedBody = "Sticker: a sticker body"
         assertThat(result.toString()).isEqualTo(expectedBody)
+        assertThat(formatter.format(message, showMediaIcons = true)).isEqualTo(body)
     }
 
     @Test

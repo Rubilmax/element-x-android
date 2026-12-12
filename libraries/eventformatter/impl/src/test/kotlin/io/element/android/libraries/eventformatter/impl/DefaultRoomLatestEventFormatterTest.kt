@@ -241,6 +241,18 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
         assertThat(formatter.format(received, isDmRoom = false, showIcons = true).toString()).isEqualTo("⁨Alice⁩: View from the summit")
     }
 
+    @Test
+    @Config(qualifiers = "en")
+    fun `GIF and sticker summaries use distinct labels`() {
+        val source = MediaSource("mxc://example.com/media")
+        val info = ImageInfo(null, null, "image/gif", null, null, null, null)
+        val gif = aRemoteLatestEvent(aMessageContent(messageType = ImageMessageType("animation", null, null, source, info)))
+        val sticker = aRemoteLatestEvent(aStickerContent(filename = "", info = info, mediaSource = source), isOwn = true)
+
+        assertThat(formatter.format(gif, isDmRoom = true, showIcons = true)).isEqualTo("GIF")
+        assertThat(formatter.format(sticker, isDmRoom = false, showIcons = true)).isEqualTo("Sticker")
+    }
+
     private fun testMessageContents(
         sentByYou: Boolean,
         senderName: String,

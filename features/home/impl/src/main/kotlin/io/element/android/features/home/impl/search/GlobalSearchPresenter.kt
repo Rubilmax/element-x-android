@@ -46,10 +46,10 @@ import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageTy
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.isMediaContent
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import kotlinx.collections.immutable.ImmutableList
@@ -179,11 +179,8 @@ class GlobalSearchPresenter(
                                     useRelative = true
                                 )
 
-                                if (!result.content.isMediaContent()) {
-                                    mapMessageContent(result, roomInfo, formattedTimestamp)
-                                } else {
-                                    mapMediaContent(result, roomInfo, formattedTimestamp)
-                                }
+                                mapMediaContent(result, roomInfo, formattedTimestamp)
+                                    ?: mapMessageContent(result, roomInfo, formattedTimestamp)
                             }
                         }
                             .awaitAll()
@@ -295,7 +292,7 @@ class GlobalSearchPresenter(
         result: MessageSearchResult,
         roomInfo: RoomInfo,
         formattedTimestamp: String,
-    ): MessageSearchListItem.Message? {
+    ): MessageSearchListItem.Message {
         val body = latestEventFormatter.format(
             latestEvent = LatestEventValue.Remote(
                 timestamp = result.timestamp,
@@ -349,19 +346,26 @@ class GlobalSearchPresenter(
         formattedTimestamp: String,
     ): MessageSearchListItem.Media? {
         val messageType = when (val content = result.content) {
-            is MessageContent if content.type is MessageTypeWithAttachment -> content.type as MessageTypeWithAttachment
+            is MessageContent -> content.type as? MessageTypeWithAttachment ?: return null
+            is StickerContent -> StickerMessageType(
+                filename = content.filename,
+                caption = content.body,
+                formattedCaption = null,
+                source = content.source,
+                info = content.info,
+            )
             else -> return null
         }
 
         val caption = messageType.toPlainText(permalinkParser, default = messageType.caption ?: messageType.filename)
 
         val thumbnailType = when (messageType) {
-            is ImageMessageType -> AttachmentThumbnailType.Image
+            is ImageMessageType -> AttachmentThumbnailType.forImage(messageType.info?.mimetype, messageType.filename)
             is VideoMessageType -> AttachmentThumbnailType.Video
             is AudioMessageType -> AttachmentThumbnailType.Audio
             is VoiceMessageType -> AttachmentThumbnailType.Voice
             is FileMessageType -> AttachmentThumbnailType.File
-            is StickerMessageType -> AttachmentThumbnailType.Image
+            is StickerMessageType -> AttachmentThumbnailType.Sticker
         }
         val thumbnailSource = when (messageType) {
             is ImageMessageType -> messageType.info?.thumbnailSource ?: messageType.source

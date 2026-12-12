@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import io.element.android.libraries.matrix.ui.model.avatarBadge
 import kotlinx.collections.immutable.persistentSetOf
@@ -191,38 +192,46 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                 ),
                 aRoomListRoomSummary(
                     name = "Received image",
-                    latestEvent = LatestEvent.Synced("Image", mediaTypes = persistentSetOf(LatestEvent.MediaType.IMAGE)),
+                    latestEvent = LatestEvent.Synced("Image", mediaTypes = persistentSetOf(MediaSummaryType.IMAGE)),
                 ),
                 aRoomListRoomSummary(
                     name = "Sent image with caption",
                     latestEvent = LatestEvent.Synced(
                         "View from the summit",
                         isOwnMessage = true,
-                        mediaTypes = persistentSetOf(LatestEvent.MediaType.IMAGE),
+                        mediaTypes = persistentSetOf(MediaSummaryType.IMAGE),
                     ),
                 ),
                 aRoomListRoomSummary(
                     name = "Received video",
-                    latestEvent = LatestEvent.Synced("Video", mediaTypes = persistentSetOf(LatestEvent.MediaType.VIDEO)),
+                    latestEvent = LatestEvent.Synced("Video", mediaTypes = persistentSetOf(MediaSummaryType.VIDEO)),
                 ),
                 aRoomListRoomSummary(
                     name = "Received video with caption",
-                    latestEvent = LatestEvent.Synced("First run down the hill", mediaTypes = persistentSetOf(LatestEvent.MediaType.VIDEO)),
+                    latestEvent = LatestEvent.Synced("First run down the hill", mediaTypes = persistentSetOf(MediaSummaryType.VIDEO)),
                 ),
                 aRoomListRoomSummary(
                     name = "Sent video",
-                    latestEvent = LatestEvent.Synced("Video", isOwnMessage = true, mediaTypes = persistentSetOf(LatestEvent.MediaType.VIDEO)),
+                    latestEvent = LatestEvent.Synced("Video", isOwnMessage = true, mediaTypes = persistentSetOf(MediaSummaryType.VIDEO)),
                 ),
                 aRoomListRoomSummary(
                     name = "Sending video",
-                    latestEvent = LatestEvent.Sending("Opening night", mediaTypes = persistentSetOf(LatestEvent.MediaType.VIDEO)),
+                    latestEvent = LatestEvent.Sending("Opening night", mediaTypes = persistentSetOf(MediaSummaryType.VIDEO)),
                 ),
                 aRoomListRoomSummary(
                     name = "Mixed gallery",
                     latestEvent = LatestEvent.Synced(
-                        "Gallery: Weekend highlights",
-                        mediaTypes = persistentSetOf(LatestEvent.MediaType.IMAGE, LatestEvent.MediaType.VIDEO),
+                        "Weekend highlights",
+                        mediaTypes = persistentSetOf(MediaSummaryType.IMAGE, MediaSummaryType.VIDEO),
                     ),
+                ),
+                aRoomListRoomSummary(
+                    name = "Received GIF",
+                    latestEvent = LatestEvent.Synced("GIF", mediaTypes = persistentSetOf(MediaSummaryType.GIF)),
+                ),
+                aRoomListRoomSummary(
+                    name = "Received sticker",
+                    latestEvent = LatestEvent.Synced("Sticker", mediaTypes = persistentSetOf(MediaSummaryType.STICKER)),
                 ),
             ),
         ).flatten()

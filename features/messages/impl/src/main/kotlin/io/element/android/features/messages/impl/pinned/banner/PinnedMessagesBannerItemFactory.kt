@@ -14,6 +14,7 @@ import io.element.android.features.messages.impl.pinned.isDisplayableAsPinnedEve
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.eventformatter.api.PinnedMessagesBannerFormatter
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import kotlinx.coroutines.withContext
 
 @Inject
@@ -26,9 +27,10 @@ class PinnedMessagesBannerItemFactory(
             is MatrixTimelineItem.Event -> {
                 val eventId = timelineItem.eventId ?: return@withContext null
                 if (!timelineItem.event.content.isDisplayableAsPinnedEvent()) return@withContext null
-                val formatted = formatter.format(timelineItem.event)
+                val formatted = formatter.format(timelineItem.event, showMediaIcons = true)
                 PinnedMessagesBannerItem(
                     eventId = eventId,
+                    mediaTypes = timelineItem.event.content.mediaSummaryTypes(),
                     formatted = if (formatted is AnnotatedString) {
                         formatted
                     } else {

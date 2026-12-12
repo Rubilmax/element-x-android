@@ -66,6 +66,7 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import io.element.android.libraries.ui.strings.CommonStrings
 import timber.log.Timber
@@ -376,12 +377,7 @@ private fun MessagePreviewIcons(latestEvent: LatestEvent) {
         }
         LatestEvent.Error, LatestEvent.None -> Unit
     }
-    for (mediaType in latestEvent.mediaTypes) {
-        when (mediaType) {
-            LatestEvent.MediaType.IMAGE -> MessagePreviewIcon(CompoundIcons.Image(), CommonStrings.common_image)
-            LatestEvent.MediaType.VIDEO -> MessagePreviewIcon(CompoundIcons.VideoCall(), CommonStrings.common_video)
-        }
-    }
+    MediaSummaryIcons(latestEvent.mediaTypes, modifier = Modifier.padding(top = 2.dp))
 }
 
 @Composable

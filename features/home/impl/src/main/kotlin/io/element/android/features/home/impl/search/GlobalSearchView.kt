@@ -107,9 +107,13 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnail
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailInfo
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.first
@@ -680,6 +684,7 @@ private fun LazyListScope.messageSearchResults(
                 ),
                 roomName = result.roomInfo.name ?: result.roomInfo.id.value,
                 body = result.body,
+                mediaTypes = result.messageSearchResult.content.mediaSummaryTypes(),
                 formattedTimestamp = result.formattedTimestamp,
             )
             is MessageSearchListItem.Media -> {
@@ -705,6 +710,7 @@ private fun TextMessageSearchResultItemView(
     avatarType: AvatarType,
     roomName: String,
     body: String,
+    mediaTypes: ImmutableSet<MediaSummaryType>,
     formattedTimestamp: String,
     modifier: Modifier = Modifier,
 ) {
@@ -741,13 +747,16 @@ private fun TextMessageSearchResultItemView(
                     color = ElementTheme.colors.textSecondary,
                 )
             }
-            Text(
-                text = body,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = ElementTheme.typography.fontBodyMdRegular,
-                color = ElementTheme.colors.textSecondary,
-            )
+            Row(verticalAlignment = Alignment.Top) {
+                MediaSummaryIcons(mediaTypes, modifier = Modifier.padding(top = 2.dp))
+                Text(
+                    text = body,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
         }
     }
 }

@@ -144,6 +144,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.toMatrixUser
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.rememberEventContentValidationState
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToView
 import io.element.android.libraries.matrix.ui.messages.reply.content
@@ -499,6 +501,7 @@ private fun ThreadSummaryView(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 latestEventText?.let {
+                    MediaSummaryIcons(latestEvent.content.mediaSummaryTypes())
                     Text(
                         text = it,
                         style = ElementTheme.typography.fontBodySmRegular,

@@ -16,6 +16,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventTimeline
 interface PinnedMessagesBannerFormatter {
     /**
      * @param event the pinned event to describe.
+     * @param showMediaIcons whether the caller shows media icons alongside the text.
      */
-    fun format(event: EventTimelineItem): CharSequence
+    fun format(event: EventTimelineItem, showMediaIcons: Boolean = false): CharSequence
 }

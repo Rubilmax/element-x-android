@@ -47,11 +47,12 @@ import io.element.android.libraries.matrix.api.timeline.item.event.UnknownConten
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryText
+import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
-
-private val standaloneMediaLink = Regex("(?:https?|mxc)://\\S+", RegexOption.IGNORE_CASE)
 
 @ContributesBinding(SessionScope::class)
 class DefaultRoomLatestEventFormatter(
@@ -103,8 +104,9 @@ class DefaultRoomLatestEventFormatter(
                 message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
             }
             is StickerContent -> {
-                content.bestDescription.prefixWith(sp.getString(CommonStrings.common_sticker))
-                    .prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
+                val label = sp.getString(CommonStrings.common_sticker)
+                val message = if (showIcons) content.bestDescription.mediaSummaryText(label) else content.bestDescription.prefixWith(label)
+                if (isOutgoing && showIcons) message else message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
             }
             is UnableToDecryptContent -> {
                 val message = sp.getString(CommonStrings.common_waiting_for_decryption_key)
@@ -154,10 +156,11 @@ class DefaultRoomLatestEventFormatter(
                 messageType.formatMedia(CommonStrings.common_video, showIcons)
             }
             is ImageMessageType -> {
-                messageType.formatMedia(CommonStrings.common_image, showIcons)
+                val mediaType = MediaSummaryType.forImage(messageType.info?.mimetype, messageType.filename)
+                messageType.formatMedia(mediaType.label, showIcons)
             }
             is StickerMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_sticker))
+                messageType.formatMedia(CommonStrings.common_sticker, showIcons)
             }
             is LocationMessageType -> {
                 sp.getString(CommonStrings.common_shared_location)
@@ -179,7 +182,9 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body
             }
             is GalleryMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_gallery))
+                val label = sp.getString(CommonStrings.common_gallery)
+                val text = messageType.toPlainText(permalinkParser)
+                if (showIcons && messageType.mediaSummaryTypes().isNotEmpty()) text.mediaSummaryText(label) else text.prefixWith(label)
             }
             is NoticeMessageType -> {
                 messageType.toPlainText(permalinkParser)
@@ -191,8 +196,7 @@ class DefaultRoomLatestEventFormatter(
     private fun MessageTypeWithAttachment.formatMedia(@StringRes labelRes: Int, showIcons: Boolean): CharSequence {
         if (!showIcons) return toPlainText(permalinkParser).prefixWith(sp.getString(labelRes))
 
-        val caption = toPlainText(permalinkParser, default = "").trim()
-        return caption.takeUnless { it.isEmpty() || standaloneMediaLink.matches(it) } ?: sp.getString(labelRes)
+        return toPlainText(permalinkParser, default = "").mediaSummaryText(sp.getString(labelRes))
     }
 
     private fun CharSequence.prefixIfNeeded(
