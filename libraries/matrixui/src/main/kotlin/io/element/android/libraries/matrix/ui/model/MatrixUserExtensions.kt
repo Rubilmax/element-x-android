@@ -17,13 +17,13 @@ import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.ui.strings.CommonStrings
 
-fun MatrixUser.getAvatarData(size: AvatarSize) = AvatarData(
+fun MatrixUser.getAvatarData(size: AvatarSize, showBadge: Boolean = true) = AvatarData(
     id = userId.value,
     name = displayName,
     url = avatarUrl,
     size = size,
     thumbnail = avatarThumbnail,
-    badge = userId.bridgeNetwork?.avatarBadge,
+    badge = if (showBadge) userId.bridgeNetwork?.avatarBadge else null,
 )
 
 fun MatrixUser.getBestName(): String {
