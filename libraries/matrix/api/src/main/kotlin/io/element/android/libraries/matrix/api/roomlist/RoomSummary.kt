@@ -13,8 +13,12 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 data class RoomSummary(
     val info: RoomInfo,
     val latestEvent: LatestEventValue,
+    /** Joined or invited service members known when this summary was built. */
+    val activeServiceMembersCount: Long = 0,
+    val latestEventSenderIsServiceMember: Boolean = false,
 ) {
     val roomId = info.id
+    val activeNonServiceMembersCount = (info.activeMembersCount - activeServiceMembersCount).coerceAtLeast(0)
     val latestEventTimestamp = when (latestEvent) {
         is LatestEventValue.None -> null
         is LatestEventValue.Local -> latestEvent.timestamp

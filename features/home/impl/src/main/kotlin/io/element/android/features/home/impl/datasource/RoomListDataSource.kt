@@ -10,6 +10,8 @@ package io.element.android.features.home.impl.datasource
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.features.home.impl.filters.countRoomListFilters
+import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.androidutils.diff.DiffCacheUpdater
 import io.element.android.libraries.androidutils.diff.MutableListDiffCache
@@ -24,6 +26,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -94,6 +97,15 @@ class RoomListDataSource(
 
     val loadingState = roomList.loadingState
 
+    internal fun filterCounts(
+        chips: List<FilterSelectionState>,
+        selectedSpace: SpaceServiceFilter?,
+        spaces: List<SpaceServiceFilter>,
+    ) = roomListService.allRooms.summaries
+        .map { countRoomListFilters(it, chips, selectedSpace, spaces) }
+        .distinctUntilChanged()
+        .flowOn(coroutineDispatchers.computation)
+
     fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
         favoriteRoomList.collectLatest { list ->
             val favoritesFlow = list.summaries
@@ -156,11 +168,14 @@ class RoomListDataSource(
             val currentRoomList = roomSummariesFlow.first()
             // Use extended range to 'prefetch' the next rooms info
             val midExtendedRangeSize = EXTENDED_VISIBILITY_RANGE_SIZE / 2
-            val extendedRange = range.first until range.last + midExtendedRangeSize
-            val roomIds = extendedRange.mapNotNull { index ->
+            val prefetchRange = range.last + 1 until range.last + midExtendedRangeSize
+            val roomIds = range.mapNotNull { index ->
                 currentRoomList.getOrNull(index)?.roomId
             }
-            roomListService.subscribeToVisibleRooms(roomIds)
+            val prefetchRoomIds = prefetchRange.mapNotNull { index ->
+                currentRoomList.getOrNull(index)?.roomId
+            }
+            roomListService.subscribeToVisibleRooms(roomIds, prefetchRoomIds)
         }
     }
 

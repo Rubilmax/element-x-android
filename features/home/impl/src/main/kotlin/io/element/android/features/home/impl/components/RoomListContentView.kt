@@ -304,6 +304,7 @@ private fun RoomsViewList(
                 showUnreadCount = state.showUnreadCount,
                 showAllActivity = state.showAllActivity,
                 onClick = onRoomClick,
+                observeReadReceipts = state.observeReadReceipts,
                 eventSink = eventSink,
             )
             if (index != state.summaries.lastIndex) {

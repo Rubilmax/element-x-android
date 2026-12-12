@@ -10,9 +10,11 @@ package io.element.android.libraries.matrix.api.roomlist
 
 import androidx.compose.runtime.Immutable
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 
 /**
@@ -55,10 +57,17 @@ interface RoomListService {
     ): DynamicRoomList
 
     /**
-     * Subscribes to sync requests for the visible rooms.
+     * Subscribes to sync requests for the visible rooms and nearby rooms.
      * @param roomIds the list of visible room ids to subscribe to.
+     * @param prefetchRoomIds nearby rooms to include in normal sync, without loading their member lists.
      */
-    suspend fun subscribeToVisibleRooms(roomIds: List<RoomId>)
+    suspend fun subscribeToVisibleRooms(roomIds: List<RoomId>, prefetchRoomIds: List<RoomId> = emptyList())
+
+    /**
+     * Observes who has read the outgoing room preview identified by [eventTimestamp].
+     * Only the first [maxProfiles] readers need profiles. Collect while the row is displayed.
+     */
+    fun observeReadReceipts(roomId: RoomId, eventTimestamp: Long, maxProfiles: Int): Flow<RoomListReadReceipts> = emptyFlow()
 
     /**
      * Returns a [RoomList] object with all rooms locally known.
@@ -76,6 +85,11 @@ interface RoomListService {
      */
     val state: StateFlow<State>
 }
+
+data class RoomListReadReceipts(
+    val readers: List<MatrixUser>,
+    val totalCount: Int,
+)
 
 fun RoomList.loadedStateFlow(): Flow<RoomList.LoadingState.Loaded> {
     return loadingState.filterIsInstance()

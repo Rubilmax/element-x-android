@@ -184,6 +184,7 @@ private fun RoomListSearchContent(
                         // TODO
                         isInviteSeen = false,
                         onClick = ::onRoomClick,
+                        observeReadReceipts = state.observeReadReceipts,
                         eventSink = eventSink,
                     )
                 }

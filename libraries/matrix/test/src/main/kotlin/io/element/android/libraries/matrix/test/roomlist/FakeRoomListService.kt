@@ -45,8 +45,8 @@ class FakeRoomListService(
         initialFilter: RoomListFilter,
     ) = createRoomListWithFilterLambda(pageSize, initialFilter)
 
-    override suspend fun subscribeToVisibleRooms(roomIds: List<RoomId>) {
-        subscribeToVisibleRoomsLambda(roomIds)
+    override suspend fun subscribeToVisibleRooms(roomIds: List<RoomId>, prefetchRoomIds: List<RoomId>) {
+        subscribeToVisibleRoomsLambda(roomIds + prefetchRoomIds)
     }
 
     override val state: StateFlow<RoomListService.State> = roomListStateFlow

@@ -15,6 +15,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.RoomListDataSource
+import io.element.android.features.home.impl.filters.RoomListFilterCounts
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.search.GlobalSearchState
@@ -195,21 +197,39 @@ class RoomListPresenter(
             showUnreadCount,
             showAllActivity,
         )
+        val filterCounts = collectFilterCounts(filtersState, spaceFiltersState)
 
         return RoomListState(
             contextMenu = contextMenu.value,
             declineInviteMenu = declineInviteMenu.value,
             leaveRoomState = leaveRoomState,
-            filtersState = filtersState,
+            filtersState = filtersState.copy(roomCounts = filterCounts.chips),
             searchState = searchState,
             globalSearchState = globalSearchState,
-            spaceFiltersState = spaceFiltersState,
+            spaceFiltersState = when (spaceFiltersState) {
+                is SpaceFiltersState.Selecting -> spaceFiltersState.copy(roomCounts = filterCounts.spaces)
+                is SpaceFiltersState.Selected -> spaceFiltersState.copy(roomCount = filterCounts.spaces[spaceFiltersState.selectedFilter.spaceRoom.roomId])
+                SpaceFiltersState.Disabled,
+                is SpaceFiltersState.Unselected -> spaceFiltersState
+            },
             contentState = contentState,
             acceptDeclineInviteState = acceptDeclineInviteState,
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
             eventSink = ::handleEvent,
         )
+    }
+
+    @Composable
+    private fun collectFilterCounts(filtersState: RoomListFiltersState, spaceFiltersState: SpaceFiltersState): RoomListFilterCounts {
+        val chips = filtersState.filterSelectionStates
+        val selectedSpace = spaceFiltersState.selectedFilter()
+        val spaces = if (spaceFiltersState is SpaceFiltersState.Selecting) spaceFiltersState.availableFilters else listOfNotNull(selectedSpace)
+        return key(chips, selectedSpace, spaces) {
+            remember { roomListDataSource.filterCounts(chips, selectedSpace, spaces) }
+                .collectAsState(initial = RoomListFilterCounts())
+                .value
+        }
     }
 
     @Composable
@@ -289,6 +309,7 @@ class RoomListPresenter(
                     summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+                    observeReadReceipts = client.roomListService::observeReadReceipts,
                 )
             }
         }
