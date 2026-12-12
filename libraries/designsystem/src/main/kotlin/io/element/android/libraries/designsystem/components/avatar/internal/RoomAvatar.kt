@@ -61,6 +61,7 @@ internal fun RoomAvatar(
                 hideAvatarImages = hideAvatarImage,
                 contentDescription = contentDescription,
                 forcedAvatarSize = forcedAvatarSize ?: avatarData.size.dp,
+                reserveBadgeSpace = avatarData.badge != null,
             )
         }
     }
