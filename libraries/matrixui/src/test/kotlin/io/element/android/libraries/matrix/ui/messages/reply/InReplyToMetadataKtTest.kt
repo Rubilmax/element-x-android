@@ -36,6 +36,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetail
 import io.element.android.libraries.matrix.api.timeline.item.event.RedactedContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.UnableToDecryptContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
@@ -173,6 +174,47 @@ class InReplyToMetadataKtTest : RobolectricTest() {
                     )
                 )
             )
+        }
+    }
+
+    @Test
+    fun `a sticker attachment hides its thumbnail but keeps its type`() = runTest {
+        val type = StickerMessageType("sticker.webp", null, null, aMediaSource(), null)
+        moleculeFlow(RecompositionMode.Immediate) {
+            anInReplyToDetailsReady(
+                eventContent = aMessageContent(body = "Sticker description", messageType = type),
+                textContent = null,
+            ).metadata(hideImage = true)
+        }.test {
+            assertThat(awaitItem()).isEqualTo(
+                InReplyToMetadata.Thumbnail(
+                    AttachmentThumbnailInfo(
+                        type = AttachmentThumbnailType.Sticker,
+                        textContent = "Sticker description",
+                    )
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `a sticker without a description uses the sticker label`() = runTest {
+        moleculeFlow(RecompositionMode.Immediate) {
+            withConfigurationAndContext {
+                anInReplyToDetailsReady(
+                    eventContent = StickerContent(
+                        filename = "mxc://example.com/media",
+                        body = null,
+                        info = anImageInfo(),
+                        source = aMediaSource(),
+                        threadInfo = null,
+                    ),
+                ).metadata(hideImage = true)
+            }
+        }.test {
+            val metadata = awaitItem() as InReplyToMetadata.Thumbnail
+            assertThat(metadata.text).isEqualTo("Sticker")
+            assertThat(metadata.attachmentThumbnailInfo.type).isEqualTo(AttachmentThumbnailType.Sticker)
         }
     }
 
