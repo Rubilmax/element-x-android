@@ -19,7 +19,6 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.eventformatter.api.RoomLatestEventFormatter
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
-import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
@@ -38,6 +37,9 @@ class RoomListRoomSummaryFactory(
     fun create(roomSummary: RoomSummary): RoomListRoomSummary {
         val roomInfo = roomSummary.info
         val avatarData = roomInfo.getAvatarData(size = AvatarSize.RoomListItem)
+        val omitSender = roomInfo.isDm ||
+            roomInfo.activeMembersCount <= 2 ||
+            (roomSummary.activeNonServiceMembersCount <= 2 && !roomSummary.latestEventSenderIsServiceMember)
         return RoomListRoomSummary(
             id = roomSummary.roomId.value,
             roomId = roomSummary.roomId,
@@ -51,7 +53,11 @@ class RoomListRoomSummaryFactory(
                 mode = DateFormatterMode.TimeOrDate,
                 useRelative = true,
             ),
-            latestEvent = computeLatestEvent(roomSummary.latestEvent, roomInfo.hasOnlyTwoMembers()),
+            latestEvent = computeLatestEvent(
+                latestEvent = roomSummary.latestEvent,
+                dm = omitSender,
+                canShowReadReceipts = roomInfo.currentUserMembership == CurrentUserMembership.JOINED && roomInfo.successorRoom == null,
+            ),
             avatarData = avatarData,
             userDefinedNotificationMode = roomInfo.userDefinedNotificationMode,
             hasRoomCall = roomInfo.hasRoomCall,
@@ -87,11 +93,7 @@ class RoomListRoomSummaryFactory(
         )
     }
 
-    private fun RoomInfo.hasOnlyTwoMembers(): Boolean {
-        return isDm || activeMembersCount <= 2
-    }
-
-    private fun computeLatestEvent(latestEvent: LatestEventValue, dm: Boolean): LatestEvent {
+    private fun computeLatestEvent(latestEvent: LatestEventValue, dm: Boolean, canShowReadReceipts: Boolean): LatestEvent {
         return when (latestEvent) {
             is LatestEventValue.None -> {
                 LatestEvent.None
@@ -107,10 +109,12 @@ class RoomListRoomSummaryFactory(
                 }
             }
             is LatestEventValue.Remote -> {
+                val isOwnMessage = latestEvent.isOwn && (latestEvent.content is MessageContent || latestEvent.content is StickerContent)
                 LatestEvent.Synced(
                     content = roomLatestEventFormatter.format(latestEvent, dm, showIcons = true).orEmpty(),
-                    isOwnMessage = latestEvent.isOwn && (latestEvent.content is MessageContent || latestEvent.content is StickerContent),
+                    isOwnMessage = isOwnMessage,
                     mediaTypes = latestEvent.content.mediaSummaryTypes(),
+                    readReceiptEventTimestamp = latestEvent.timestamp.takeIf { canShowReadReceipts && isOwnMessage && !latestEvent.isLocalEcho },
                 )
             }
             is LatestEventValue.RoomInvite -> LatestEvent.None

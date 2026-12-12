@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,14 +64,17 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.roomListRoomMessage
 import io.element.android.libraries.designsystem.theme.roomListRoomMessageDate
 import io.element.android.libraries.designsystem.theme.roomListRoomName
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryIcons
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.flow.Flow
 import timber.log.Timber
 
 internal val minHeight = 84.dp
@@ -82,6 +88,8 @@ internal fun RoomSummaryRow(
     modifier: Modifier = Modifier,
     showUnreadCount: Boolean = false,
     showAllActivity: Boolean = false,
+    observeReadReceipts: ((RoomId, Long, Int) -> Flow<RoomListReadReceipts>)? = null,
+    previewReadReceipts: RoomListReadReceipts? = null,
     eventSink: (RoomListEvent) -> Unit,
 ) {
     Box(modifier = modifier) {
@@ -133,7 +141,23 @@ internal fun RoomSummaryRow(
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
                     )
-                    MessagePreviewAndIndicatorRow(room = room, showUnreadCount = showUnreadCount, showAllActivity = showAllActivity)
+                    val receiptTimestamp = (room.latestEvent as? LatestEvent.Synced)?.readReceiptEventTimestamp
+                    val readReceipts = if (receiptTimestamp != null && observeReadReceipts != null) {
+                        key(room.roomId, receiptTimestamp) {
+                            val receipts by remember(observeReadReceipts) {
+                                observeReadReceipts(room.roomId, receiptTimestamp, MAX_ROOM_LIST_RECEIPT_AVATARS)
+                            }.collectAsState(initial = null)
+                            receipts
+                        }
+                    } else {
+                        previewReadReceipts
+                    }
+                    MessagePreviewAndIndicatorRow(
+                        room = room,
+                        showUnreadCount = showUnreadCount,
+                        showAllActivity = showAllActivity,
+                        readReceipts = readReceipts?.takeIf { it.readers.isNotEmpty() },
+                    )
                 }
             }
             RoomSummaryDisplayType.KNOCKED -> {
@@ -281,6 +305,7 @@ private fun MessagePreviewAndIndicatorRow(
     room: RoomListRoomSummary,
     showUnreadCount: Boolean,
     showAllActivity: Boolean,
+    readReceipts: RoomListReadReceipts?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -335,35 +360,50 @@ private fun MessagePreviewAndIndicatorRow(
             }
         }
         Spacer(modifier = Modifier.width(16.dp))
-        // Call and unread
-        Row(
-            modifier = Modifier
-                // Used to force this line to be read aloud earlier than the latest event when using Talkback
-                .zIndex(-1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            // Read status indicators before the message preview in TalkBack.
+            modifier = Modifier.zIndex(-1f).align(if (readReceipts == null) Alignment.Top else Alignment.Bottom),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val tint = if (room.isHighlighted) ElementTheme.colors.textActionAccent else ElementTheme.colors.iconQuaternary
-            if (room.hasRoomCall) {
-                OnGoingCallIcon(
-                    color = tint,
-                    isAudio = room.activeCallIntent == CallIntent.AUDIO
-                )
+            MessagePreviewIndicators(room, showUnreadCount, showAllActivity)
+            if (readReceipts != null) {
+                RoomListReadReceiptAvatars(readReceipts)
             }
-            val isMuted = room.userDefinedNotificationMode == RoomNotificationMode.MUTE
-            if (isMuted) {
-                NotificationOffIndicatorAtom()
-            } else if (room.numberOfUnreadMentions > 0) {
-                MentionIndicatorAtom()
-            }
-            if (room.hasNewContent) {
-                val contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages)
-                UnreadIndicatorAtom(
-                    color = tint,
-                    count = room.unreadIndicatorCount(showUnreadCount = showUnreadCount, showAllActivity = showAllActivity),
-                    contentDescription = contentDescription,
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun MessagePreviewIndicators(
+    room: RoomListRoomSummary,
+    showUnreadCount: Boolean,
+    showAllActivity: Boolean,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tint = if (room.isHighlighted) ElementTheme.colors.textActionAccent else ElementTheme.colors.iconQuaternary
+        if (room.hasRoomCall) {
+            OnGoingCallIcon(
+                color = tint,
+                isAudio = room.activeCallIntent == CallIntent.AUDIO
+            )
+        }
+        val isMuted = room.userDefinedNotificationMode == RoomNotificationMode.MUTE
+        if (isMuted) {
+            NotificationOffIndicatorAtom()
+        } else if (room.numberOfUnreadMentions > 0) {
+            MentionIndicatorAtom()
+        }
+        if (room.hasNewContent) {
+            val contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages)
+            UnreadIndicatorAtom(
+                color = tint,
+                count = room.unreadIndicatorCount(showUnreadCount = showUnreadCount, showAllActivity = showAllActivity),
+                contentDescription = contentDescription,
+            )
         }
     }
 }

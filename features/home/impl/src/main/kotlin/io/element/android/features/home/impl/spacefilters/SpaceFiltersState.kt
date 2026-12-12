@@ -9,9 +9,12 @@ package io.element.android.features.home.impl.spacefilters
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Immutable
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 
 @Immutable
@@ -26,6 +29,7 @@ sealed interface SpaceFiltersState {
         val availableFilters: ImmutableList<SpaceServiceFilter>,
         val searchQuery: TextFieldState,
         val eventSink: (SpaceFiltersEvent.Selecting) -> Unit,
+        val roomCounts: ImmutableMap<RoomId, Int> = persistentMapOf(),
     ) : SpaceFiltersState {
         val visibleFilters: ImmutableList<SpaceServiceFilter>
             get() {
@@ -41,6 +45,7 @@ sealed interface SpaceFiltersState {
     data class Selected(
         val selectedFilter: SpaceServiceFilter,
         val eventSink: (SpaceFiltersEvent.Selected) -> Unit,
+        val roomCount: Int? = null,
     ) : SpaceFiltersState
 }
 

@@ -19,9 +19,11 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.coroutines.flow.Flow
 
 data class RoomListState(
     val contextMenu: ContextMenu,
@@ -80,5 +82,6 @@ sealed interface RoomListContentState {
         val summaries: ImmutableList<RoomListRoomSummary>,
         val seenRoomInvites: ImmutableSet<RoomId>,
         val showAllActivity: Boolean,
+        val observeReadReceipts: ((RoomId, Long, Int) -> Flow<RoomListReadReceipts>)? = null,
     ) : RoomListContentState
 }

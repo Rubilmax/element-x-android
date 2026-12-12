@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.components.RoomCountBadge
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -126,6 +128,7 @@ fun RoomListFiltersView(
                         .zIndex(zIndex),
                     roomListFilter = filterWithSelection.filter,
                     selected = filterWithSelection.isSelected,
+                    roomCount = state.roomCounts[filterWithSelection.filter],
                     onClick = {
                         previousFilters.value = state.selectedFilters()
                         onToggleFilter(it)
@@ -171,6 +174,7 @@ private fun RoomListClearFiltersButton(
 private fun RoomListFilterView(
     roomListFilter: RoomListFilter,
     selected: Boolean,
+    roomCount: Int?,
     onClick: (RoomListFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -202,10 +206,18 @@ private fun RoomListFilterView(
             selectedLabelColor = textColour.value,
         ),
         label = {
-            Text(
-                text = stringResource(id = roomListFilter.stringResource),
-                style = ElementTheme.typography.fontBodyMdRegular,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(id = roomListFilter.stringResource),
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                )
+                if (roomCount != null) {
+                    RoomCountBadge(count = roomCount, selected = selected)
+                }
+            }
         },
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,

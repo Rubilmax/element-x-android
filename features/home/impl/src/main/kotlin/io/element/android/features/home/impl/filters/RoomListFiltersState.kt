@@ -10,11 +10,14 @@ package io.element.android.features.home.impl.filters
 
 import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 
 data class RoomListFiltersState(
     val filterSelectionStates: ImmutableList<FilterSelectionState>,
     val eventSink: (RoomListFiltersEvent) -> Unit,
+    val roomCounts: ImmutableMap<RoomListFilter, Int> = persistentMapOf(),
 ) {
     val hasAnyFilterSelected = filterSelectionStates.any { it.isSelected }
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.components.RoomCountBadge
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
@@ -45,10 +46,12 @@ import io.element.android.libraries.designsystem.theme.components.SearchField
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +97,7 @@ fun SpaceFiltersView(
                 if (state is SpaceFiltersState.Selecting) {
                     SpaceFiltersBottomSheetContent(
                         filters = state.visibleFilters,
+                        roomCounts = state.roomCounts,
                         searchQuery = state.searchQuery,
                         onSelectFilter = { filter ->
                             state.eventSink(SpaceFiltersEvent.Selecting.SelectFilter(filter))
@@ -108,6 +112,7 @@ fun SpaceFiltersView(
 @Composable
 private fun SpaceFiltersBottomSheetContent(
     filters: ImmutableList<SpaceServiceFilter>,
+    roomCounts: ImmutableMap<RoomId, Int>,
     searchQuery: TextFieldState,
     onSelectFilter: (SpaceServiceFilter) -> Unit,
     modifier: Modifier = Modifier
@@ -137,6 +142,7 @@ private fun SpaceFiltersBottomSheetContent(
             items(filters) { filter ->
                 SpaceFilterItem(
                     filter = filter,
+                    roomCount = roomCounts[filter.spaceRoom.roomId],
                     onClick = { onSelectFilter(filter) }
                 )
             }
@@ -147,6 +153,7 @@ private fun SpaceFiltersBottomSheetContent(
 @Composable
 private fun SpaceFilterItem(
     filter: SpaceServiceFilter,
+    roomCount: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -167,7 +174,7 @@ private fun SpaceFilterItem(
             avatarType = AvatarType.Space(),
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = spaceRoom.displayName,
                 style = ElementTheme.typography.fontBodyLgMedium,
@@ -184,6 +191,9 @@ private fun SpaceFilterItem(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (roomCount != null) {
+            RoomCountBadge(count = roomCount, modifier = Modifier.padding(start = 12.dp))
         }
     }
 }

@@ -11,6 +11,7 @@ package io.element.android.features.home.impl.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -145,11 +146,21 @@ fun HomeTopBar(
                         is SpaceFiltersState.Unselected,
                         is SpaceFiltersState.Selecting -> ElementTheme.typography.fontHeadingLgBold
                     }
-                    AdaptativeTitle(
-                        title = displayTitle,
-                        style = style,
-                        twoLinesStyle = ElementTheme.typography.fontHeadingSmMedium,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AdaptativeTitle(
+                            title = displayTitle,
+                            style = style,
+                            twoLinesStyle = ElementTheme.typography.fontHeadingSmMedium,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        val roomCount = (spaceFiltersState as? SpaceFiltersState.Selected)?.roomCount
+                        if (roomCount != null) {
+                            RoomCountBadge(count = roomCount)
+                        }
+                    }
                 }
             },
             navigationIcon = {
@@ -469,7 +480,7 @@ internal fun HomeTopBarSpaceFiltersSelectedPreview() = ElementPreview {
         canReportBug = true,
         displayFilters = true,
         filtersState = aRoomListFiltersState(),
-        spaceFiltersState = aSelectedSpaceFiltersState(),
+        spaceFiltersState = aSelectedSpaceFiltersState().copy(roomCount = 12),
         onMenuActionClick = {},
     )
 }
