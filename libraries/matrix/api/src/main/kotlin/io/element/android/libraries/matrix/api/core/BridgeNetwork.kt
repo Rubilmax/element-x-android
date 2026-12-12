@@ -44,6 +44,6 @@ val UserId.bridgeNetwork: BridgeNetwork?
 private val WHATSAPP_LID = Regex("lid-[0-9]+")
 
 val RoomInfo.bridgeNetwork: BridgeNetwork?
-    get() = heroes.singleOrNull()?.userId?.bridgeNetwork
+    get() = heroes.singleOrNull()?.takeIf { isDm }?.userId?.bridgeNetwork
         ?: creators.mapNotNull { it.bridgeNetwork }.distinct().singleOrNull()
         ?: inviter?.userId?.bridgeNetwork?.takeIf { isDirect }
