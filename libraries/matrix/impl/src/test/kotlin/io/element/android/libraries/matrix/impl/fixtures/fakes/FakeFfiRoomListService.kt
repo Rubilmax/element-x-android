@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
-import io.element.android.tests.testutils.lambda.lambdaError
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomList
@@ -19,14 +18,14 @@ import org.matrix.rustcomponents.sdk.RoomListServiceSyncIndicatorListener
 import org.matrix.rustcomponents.sdk.TaskHandle
 
 class FakeFfiRoomListService(
-    private val getRoom: (String) -> Room = { lambdaError() },
+    private val getRoom: ((String) -> Room)? = null,
     private val setRoomSubscriptionsLambda: (List<String>) -> Unit = {},
 ) : RoomListService(NoHandle) {
     override suspend fun allRooms(): RoomList {
         return FakeFfiRoomList()
     }
 
-    override fun room(roomId: String): Room = getRoom(roomId)
+    override fun room(roomId: String): Room = getRoom?.invoke(roomId) ?: super.room(roomId)
 
     override suspend fun setRoomSubscriptions(roomIds: List<String>) = setRoomSubscriptionsLambda(roomIds)
 

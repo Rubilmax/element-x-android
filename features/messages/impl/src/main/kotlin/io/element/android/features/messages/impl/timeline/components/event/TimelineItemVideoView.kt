@@ -13,7 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +55,6 @@ import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_HEIGHT
 import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_WIDTH
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 
 @Composable
 fun TimelineItemVideoView(
@@ -67,7 +66,6 @@ fun TimelineItemVideoView(
     contentValidationState: ContentValidationState,
     modifier: Modifier = Modifier,
 ) {
-    val isTalkbackActive = isTalkbackActive()
     val a11yLabel = stringResource(CommonStrings.common_video)
     val description = content.caption?.let { "$a11yLabel: $it" } ?: a11yLabel
     Column(modifier = modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
@@ -94,10 +92,10 @@ fun TimelineItemVideoView(
                 var isLoaded by remember { mutableStateOf(false) }
                 AsyncImage(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .then(if (isLoaded) Modifier.background(Color.White) else Modifier)
                         .then(
-                            if (!isTalkbackActive && onContentClick != null) {
+                            if (onContentClick != null) {
                                 Modifier
                                     .combinedClickable(
                                         interactionSource = null,

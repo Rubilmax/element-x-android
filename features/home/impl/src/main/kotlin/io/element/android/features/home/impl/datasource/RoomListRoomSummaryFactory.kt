@@ -39,7 +39,7 @@ class RoomListRoomSummaryFactory(
         val avatarData = roomInfo.getAvatarData(size = AvatarSize.RoomListItem)
         val omitSender = roomInfo.isDm ||
             roomInfo.activeMembersCount <= 2 ||
-            (roomSummary.activeNonServiceMembersCount <= 2 && !roomSummary.latestEventSenderIsServiceMember)
+            roomSummary.activeNonServiceMembersCount <= 2 && !roomSummary.latestEventSenderIsServiceMember
         return RoomListRoomSummary(
             id = roomSummary.roomId.value,
             roomId = roomSummary.roomId,

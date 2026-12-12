@@ -30,6 +30,8 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVoiceContent
 import io.element.android.features.poll.api.pollcontent.aPollAnswerItemList
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
+import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
+import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -49,6 +51,8 @@ import io.element.android.libraries.preferences.test.InMemorySessionPreferencesS
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -1547,6 +1551,35 @@ class ActionListPresenterTest {
     }
 
     @Test
+    fun `present - quick reactions appear while recent emojis are still loading`() = runTest {
+        val allowRecentEmojis = CompletableDeferred<Unit>()
+        val presenter = createActionListPresenter(
+            isDeveloperModeEnabled = false,
+            recentEmojis = GetRecentEmojis {
+                allowRecentEmojis.await()
+                Result.success(persistentListOf("🎉"))
+            },
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(
+                ActionListEvent.ComputeForMessage(
+                    event = aMessageEvent(isMine = true),
+                    userEventPermissions = aUserEventPermissions(canSendReaction = true),
+                    startCollapsed = true,
+                )
+            )
+
+            val initialMenu = awaitItem().target as ActionListState.Target.Success
+            assertThat(initialMenu.startCollapsed).isTrue()
+            assertThat(initialMenu.recentEmojis).isEqualTo(suggestedEmojis)
+
+            allowRecentEmojis.complete(Unit)
+            assertThat(awaitItem().target).isEqualTo(initialMenu.copy(recentEmojis = (suggestedEmojis + "🎉").toImmutableList()))
+        }
+    }
+
+    @Test
     fun `present - frequently used reactions fill the first five slots before defaults`() = runTest {
         val sessionPreferencesStore = InMemorySessionPreferencesStore()
         sessionPreferencesStore.recordReaction("👍")
@@ -1585,6 +1618,7 @@ private fun createActionListPresenter(
     timelineMode: Timeline.Mode = Timeline.Mode.Live,
     featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
+    recentEmojis: GetRecentEmojis = EmptyGetRecentEmojis,
 ): ActionListPresenter {
     val preferencesStore = InMemoryAppPreferencesStore(isDeveloperModeEnabled = isDeveloperModeEnabled)
     return DefaultActionListPresenter(
@@ -1596,5 +1630,6 @@ private fun createActionListPresenter(
         timelineMode = timelineMode,
         featureFlagService = featureFlagService,
         sessionPreferencesStore = sessionPreferencesStore,
+        getRecentEmojis = recentEmojis,
     )
 }

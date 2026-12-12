@@ -110,14 +110,8 @@ internal class RustRoomListService(
         if (serviceMemberSyncRetryAfter[roomId]?.hasNotPassedNow() == true) return
         if (room.activeMembersCount() <= 2uL) return
         val info = room.roomInfo()
-        if (
-            info.membership != Membership.JOINED ||
-            info.isDm ||
-            !info.serviceMembersCanAffectRoomPreview() ||
-            info.activeMembersCount <= 2uL + info.activeServiceMembersCount
-        ) {
-            return
-        }
+        if (info.membership != Membership.JOINED || info.isDm) return
+        if (!info.serviceMembersCanAffectRoomPreview() || info.activeMembersCount <= 2uL + info.activeServiceMembersCount) return
 
         val knownServiceMembers = room.knownServiceMembers()
         val knownActiveServiceCount = knownServiceMembers.count { it.isActive() }.toULong()

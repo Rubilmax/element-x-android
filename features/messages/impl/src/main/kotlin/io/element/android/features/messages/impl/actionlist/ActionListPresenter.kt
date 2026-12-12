@@ -50,6 +50,7 @@ import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.core.EventId
@@ -88,6 +89,7 @@ class DefaultActionListPresenter(
     private val dateFormatter: DateFormatter,
     private val featureFlagService: FeatureFlagService,
     private val sessionPreferencesStore: SessionPreferencesStore,
+    private val getRecentEmojis: GetRecentEmojis,
 ) : ActionListPresenter {
     @AssistedFactory
     @ContributesBinding(RoomScope::class)
@@ -167,9 +169,9 @@ class DefaultActionListPresenter(
         val hasActions = actions.isNotEmpty() || verifiedUserSendFailure != VerifiedUserSendFailure.None
 
         if (hasActions || displayEmojiReactions) {
-            val recentEmojis = if (displayEmojiReactions) suggestedReactions(timelineItem) else defaultReactionEmojis
+            val suggestions = if (displayEmojiReactions) suggestedReactions(timelineItem) else defaultReactionEmojis
             if (target.value != loading) return@launch
-            target.value = ActionListState.Target.Success(
+            val menu = ActionListState.Target.Success(
                 event = timelineItem,
                 sentTimeFull = dateFormatter.format(
                     timelineItem.sentTimeMillis,
@@ -179,8 +181,19 @@ class DefaultActionListPresenter(
                 displayEmojiReactions = displayEmojiReactions,
                 verifiedUserSendFailure = verifiedUserSendFailure,
                 actions = actions.toImmutableList(),
-                recentEmojis = recentEmojis,
+                recentEmojis = suggestions,
                 startCollapsed = startCollapsed && displayEmojiReactions && hasActions,
+            )
+            if (menu.startCollapsed || !displayEmojiReactions) {
+                target.value = menu
+            }
+            if (!displayEmojiReactions) return@launch
+            val recentEmojis = getRecentEmojis().getOrNull().orEmpty()
+            target.value = menu.copy(
+                recentEmojis = (suggestions + recentEmojis)
+                    .distinctBy(String::withoutEmojiPresentationSelector)
+                    .take(100)
+                    .toImmutableList(),
             )
         } else {
             target.value = ActionListState.Target.None

@@ -1,12 +1,12 @@
 /*
  * Copyright (c) 2026 Element Creations Ltd.
+ *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
  * Please see LICENSE files in the repository root for full details.
  */
 
 package io.element.android.features.home.impl.components
 
-import android.icu.text.ListFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,13 +45,19 @@ internal const val MAX_ROOM_LIST_RECEIPT_AVATARS = 4
 
 @Composable
 internal fun RoomListReadReceiptAvatars(receipts: RoomListReadReceipts, modifier: Modifier = Modifier) {
+    val firstReader = receipts.readers.firstOrNull() ?: return
+    val firstName = firstReader.displayName ?: firstReader.userId.value
     val remaining = receipts.totalCount - receipts.readers.size
-    val locale = LocalConfiguration.current.locales[0]
-    val names = ListFormatter.getInstance(locale).format(receipts.readers.map { it.displayName ?: it.userId.value })
-    val description = if (remaining > 0) {
-        pluralStringResource(CommonPlurals.a11y_read_receipts_multiple_with_others, remaining, names, remaining)
-    } else {
-        stringResource(CommonStrings.a11y_read_receipts_single, names)
+    val description = when {
+        receipts.totalCount == 1 -> stringResource(CommonStrings.a11y_read_receipts_single, firstName)
+        receipts.totalCount == 2 && receipts.readers.size == 2 -> {
+            val secondReader = receipts.readers[1]
+            stringResource(CommonStrings.a11y_read_receipts_multiple, firstName, secondReader.displayName ?: secondReader.userId.value)
+        }
+        else -> {
+            val otherReaders = receipts.totalCount - 1
+            pluralStringResource(CommonPlurals.a11y_read_receipts_multiple_with_others, otherReaders, firstName, otherReaders)
+        }
     }
     val bubble = Modifier
         .clip(CircleShape)

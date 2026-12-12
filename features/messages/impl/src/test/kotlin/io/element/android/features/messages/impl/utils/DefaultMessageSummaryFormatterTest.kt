@@ -14,6 +14,7 @@ import io.element.android.features.messages.impl.timeline.model.event.RtcNotific
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent.Mode
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemFileContent
 import io.element.android.features.messages.impl.utils.messagesummary.DefaultMessageSummaryFormatter
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -27,6 +28,15 @@ class DefaultMessageSummaryFormatterTest : RobolectricTest() {
     private val formatter = DefaultMessageSummaryFormatter(
         RuntimeEnvironment.getApplication() as Context
     )
+
+    @Test
+    fun `format file and vCard display names`() {
+        val file = aTimelineItemFileContent(fileName = "Report.pdf")
+        val contact = aTimelineItemFileContent(fileName = "Alice.VCF").copy(mimeType = "text/vcard")
+
+        assertThat(formatter.format(file)).isEqualTo("Report.pdf")
+        assertThat(formatter.format(contact)).isEqualTo("Alice")
+    }
 
     @Test
     @Config(qualifiers = "en")

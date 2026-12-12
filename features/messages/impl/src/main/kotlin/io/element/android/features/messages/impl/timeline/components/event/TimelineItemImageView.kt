@@ -11,7 +11,7 @@ package io.element.android.features.messages.impl.timeline.components.event
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
@@ -50,7 +50,6 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopConten
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
 import io.element.android.libraries.ui.strings.CommonStrings
-import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 
 @Composable
 fun TimelineItemImageView(
@@ -90,10 +89,10 @@ fun TimelineItemImageView(
                     var isLoaded by remember { mutableStateOf(false) }
                     AsyncImage(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxSize()
                             .then(if (isLoaded) Modifier.background(Color.White) else Modifier)
                             .then(
-                                if (!isTalkbackActive() && onContentClick != null) {
+                                if (onContentClick != null) {
                                     Modifier
                                         .combinedClickable(
                                             interactionSource = null,

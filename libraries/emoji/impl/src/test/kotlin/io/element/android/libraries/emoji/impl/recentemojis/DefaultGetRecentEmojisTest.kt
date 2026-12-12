@@ -12,6 +12,8 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.emojibasebindings.Emoji
 import io.element.android.emojibasebindings.EmojibaseCategory
 import io.element.android.emojibasebindings.EmojibaseCategory.People
+import io.element.android.emojibasebindings.EmojibaseStore
+import io.element.android.libraries.emoji.impl.EmojibaseProvider
 import io.element.android.libraries.emoji.impl.fixtures.FakeEmojibaseProvider
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -25,6 +27,19 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class DefaultGetRecentEmojisTest {
+    @Test
+    fun `invoke - an empty history does not load the emoji catalog`() = runTest {
+        val getRecentEmojis = DefaultGetRecentEmojis(
+            client = FakeMatrixClient(getRecentEmojisLambda = { Result.success(emptyList()) }),
+            dispatchers = testCoroutineDispatchers(),
+            emojibaseProvider = object : EmojibaseProvider {
+                override suspend fun getStore(): EmojibaseStore = error("Unexpected catalog load")
+            },
+        )
+
+        assertThat(getRecentEmojis()).isEqualTo(Result.success(persistentListOf<String>()))
+    }
+
     @Test
     fun `invoke - deduplicates results`() = runTest {
         val recentEmojiResult = persistentListOf(":)", ":D", ":)")

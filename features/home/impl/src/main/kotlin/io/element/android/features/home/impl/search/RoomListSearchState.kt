@@ -20,5 +20,5 @@ data class RoomListSearchState(
     val query: TextFieldState,
     val results: ImmutableList<RoomListRoomSummary>,
     val eventSink: (RoomListSearchEvent) -> Unit,
-    val observeReadReceipts: ((RoomId, Long, Int) -> Flow<RoomListReadReceipts>)? = null,
+    val observeReadReceipts: ((RoomId, Long, Int) -> Flow<RoomListReadReceipts>)?,
 )

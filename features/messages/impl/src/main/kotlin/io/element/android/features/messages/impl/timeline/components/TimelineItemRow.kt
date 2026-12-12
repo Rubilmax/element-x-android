@@ -94,13 +94,14 @@ internal fun TimelineItemRow(
     modifier: Modifier = Modifier,
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
     animateSizeChanges: Boolean = true,
+    onMediaClick: ((TimelineItem.Event) -> Unit)? = null,
     eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
         { event, contentModifier, onContentLayoutChange ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
-                onContentClick = { onContentClick(event) },
+                onContentClick = { (onMediaClick ?: onContentClick)(event) },
                 onGalleryItemClick = { index -> onGalleryItemClick(event, index) },
                 onLongClick = { onLongClick(event) },
                 onLinkClick = onLinkClick,
@@ -142,6 +143,7 @@ internal fun TimelineItemRow(
             onLinkClick = onLinkClick,
             onLinkLongClick = onLinkLongClick,
             onContentClick = onContentClick,
+            hasSeparateMediaClick = onMediaClick != null,
             onGalleryItemClick = onGalleryItemClick,
             onLongClick = onLongClick,
             inReplyToClick = inReplyToClick,
@@ -189,6 +191,7 @@ private fun TimelineItemRowContent(
     onLinkClick: (Link) -> Unit,
     onLinkLongClick: (Link) -> Unit,
     onContentClick: (TimelineItem.Event) -> Unit,
+    hasSeparateMediaClick: Boolean,
     onGalleryItemClick: (TimelineItem.Event, Int) -> Unit,
     onLongClick: (TimelineItem.Event) -> Unit,
     inReplyToClick: (EventId) -> Unit,
@@ -280,6 +283,7 @@ private fun TimelineItemRowContent(
                                     }
                                     // For Polls, allow the answers to be traversed by Talkback
                                     isTraversalGroup = timelineItem.content is TimelineItemPollContent ||
+                                        timelineItem.isImageOrVideo ||
                                         timelineItem.failedToSend ||
                                         timelineItem.messageShield != null
                                     // TODO Also set to true when the event has link(s)
@@ -307,6 +311,7 @@ private fun TimelineItemRowContent(
                             isLastOutgoingMessage = isLastOutgoingMessage,
                             displayThreadSummaries = displayThreadSummaries,
                             onEventClick = { onContentClick(timelineItem) },
+                            allowMediaBubbleClick = hasSeparateMediaClick && timelineItem.isImageOrVideo,
                             onLongClick = { onLongClick(timelineItem) },
                             onLinkClick = onLinkClick,
                             onLinkLongClick = onLinkLongClick,

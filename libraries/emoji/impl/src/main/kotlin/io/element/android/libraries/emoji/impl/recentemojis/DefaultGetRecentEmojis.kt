@@ -15,6 +15,7 @@ import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.emoji.impl.EmojibaseProvider
 import io.element.android.libraries.matrix.api.MatrixClient
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
 
@@ -25,12 +26,11 @@ class DefaultGetRecentEmojis(
     private val emojibaseProvider: EmojibaseProvider,
 ) : GetRecentEmojis {
     override suspend operator fun invoke(): Result<ImmutableList<String>> = withContext(dispatchers.io) {
-        val allEmojis = emojibaseProvider.getStore().allEmojis
         client.getRecentEmojis()
             .map { emojis ->
-                // Remove any possible duplicates
+                if (emojis.isEmpty()) return@map persistentListOf()
+                val allEmojis = emojibaseProvider.getStore().allEmojis
                 emojis.distinct()
-                    // Return only those emojis that are valid
                     .filter { recent -> allEmojis.any { recent == it.unicode } }
                     .toImmutableList()
             }

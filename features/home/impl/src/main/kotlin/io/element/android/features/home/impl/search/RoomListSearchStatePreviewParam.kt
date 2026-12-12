@@ -37,4 +37,5 @@ fun aRoomListSearchState(
     query = TextFieldState(initialText = query),
     results = results,
     eventSink = eventSink,
+    observeReadReceipts = null,
 )

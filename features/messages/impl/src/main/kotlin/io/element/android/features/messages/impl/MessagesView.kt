@@ -227,12 +227,12 @@ fun MessagesView(
         }
     }
 
-    fun onContentClick(event: TimelineItem.Event) {
+    fun onContentClick(event: TimelineItem.Event, fromMedia: Boolean = false) {
         Timber.v("onMessageClick= ${event.id}")
         val eventId = event.eventId
         if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
 
-        if (onEventContentClick(state.timelineState.isLive, event)) {
+        if ((fromMedia || !event.isImageOrVideo) && onEventContentClick(state.timelineState.isLive, event)) {
             localView.hideKeyboard()
         } else if (state.userEventPermissions.canSendReaction && event.content.canReact() && !state.timelineState.isSelectionModeActive) {
             openMessageMenu(event, startCollapsed = true)
@@ -352,7 +352,8 @@ fun MessagesView(
                     ) {
                         MessagesViewContent(
                             state = state,
-                            onContentClick = ::onContentClick,
+                            onContentClick = { onContentClick(it) },
+                            onMediaClick = { onContentClick(it, fromMedia = true) },
                             onGalleryItemClick = { event, index ->
                                 val hideKeyboard = onGalleryEventItemClick(
                                     state.timelineState.isLive,
@@ -594,6 +595,7 @@ private fun ReinviteDialog(state: MessagesState) {
 private fun MessagesViewContent(
     state: MessagesState,
     onContentClick: (TimelineItem.Event) -> Unit,
+    onMediaClick: (TimelineItem.Event) -> Unit,
     onUserDataClick: (MatrixUser) -> Unit,
     onLinkClick: (Link, Boolean) -> Unit,
     onReactionClick: (key: String, TimelineItem.Event) -> Unit,
@@ -657,6 +659,7 @@ private fun MessagesViewContent(
                 onUserDataClick = onUserDataClick,
                 onLinkClick = { link -> onLinkClick(link, false) },
                 onContentClick = onContentClick,
+                onMediaClick = onMediaClick,
                 onGalleryItemClick = onGalleryItemClick,
                 onMessageLongClick = onMessageLongClick,
                 onSwipeToReply = onSwipeToReply,
