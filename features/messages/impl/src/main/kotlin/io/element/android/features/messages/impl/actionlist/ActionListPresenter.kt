@@ -24,6 +24,7 @@ import io.element.android.features.messages.impl.UserEventPermissions
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionComparator
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
+import io.element.android.features.messages.impl.actionlist.model.editAction
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailure
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailureFactory
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -240,22 +241,9 @@ class DefaultActionListPresenter(
                 add(TimelineItemAction.Forward)
             }
             if (timelineItem.isEditable && usersEventPermissions.canSendMessage) {
-                if (timelineItem.content is TimelineItemEventContentWithAttachment ||
-                    timelineItem.content is TimelineItemGalleryContent ||
-                    timelineItem.content is TimelineItemAttachmentsContent) {
-                    // Caption
-                    val caption = timelineItem.content.captionOrNull()
-                    if (caption == null) {
-                        add(TimelineItemAction.AddCaption)
-                    } else {
-                        add(TimelineItemAction.EditCaption)
-                        add(TimelineItemAction.RemoveCaption)
-                    }
-                } else if (timelineItem.content is TimelineItemPollContent) {
-                    add(TimelineItemAction.EditPoll)
-                } else {
-                    add(TimelineItemAction.Edit)
-                }
+                val editAction = timelineItem.editAction()
+                add(editAction)
+                if (editAction == TimelineItemAction.EditCaption) add(TimelineItemAction.RemoveCaption)
             }
             if (canRedact && timelineItem.content is TimelineItemPollContent && !timelineItem.content.isEnded) {
                 add(TimelineItemAction.EndPoll)

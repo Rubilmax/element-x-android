@@ -60,6 +60,7 @@ fun TimelineItemGroupedEventsRow(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
+    onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     animateExpansion: Boolean = true,
     eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
         { event, contentModifier, onContentLayoutChange ->
@@ -102,6 +103,7 @@ fun TimelineItemGroupedEventsRow(
         onLinkLongClick = onLinkLongClick,
         onReactionClick = onReactionClick,
         onDoubleTapReaction = onDoubleTapReaction,
+        onDoubleTapEdit = onDoubleTapEdit,
         onReactionLongClick = onReactionLongClick,
         onMoreReactionsClick = onMoreReactionsClick,
         onReadReceiptClick = onReadReceiptClick,
@@ -136,6 +138,7 @@ private fun TimelineItemGroupedEventsRowContent(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
+    onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     animateExpansion: Boolean = true,
     eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
         { event, contentModifier, onContentLayoutChange ->
@@ -193,6 +196,7 @@ private fun TimelineItemGroupedEventsRowContent(
                         inReplyToClick = inReplyToClick,
                         onReactionClick = onReactionClick,
                         onDoubleTapReaction = onDoubleTapReaction,
+                        onDoubleTapEdit = onDoubleTapEdit,
                         onReactionLongClick = onReactionLongClick,
                         onMoreReactionsClick = onMoreReactionsClick,
                         onReadReceiptClick = onReadReceiptClick,

@@ -10,6 +10,12 @@ package io.element.android.features.messages.impl.actionlist.model
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContentWithAttachment
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemGalleryContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemPollContent
+import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
 import io.element.android.libraries.designsystem.icons.CompoundDrawables
 import io.element.android.libraries.ui.strings.CommonStrings
 
@@ -40,4 +46,15 @@ enum class TimelineItemAction(
     // Note: these actions are not used in UI for now
     RetrySending(CommonStrings.action_retry, CompoundDrawables.ic_compound_send_solid),
     AbortSending(CommonStrings.action_cancel, CompoundDrawables.ic_compound_send_solid),
+}
+
+internal fun TimelineItem.Event.editAction(): TimelineItemAction = when {
+    content is TimelineItemPollContent -> TimelineItemAction.EditPoll
+    content is TimelineItemEventContentWithAttachment ||
+        content is TimelineItemGalleryContent ||
+        content is TimelineItemAttachmentsContent -> {
+        if (content.captionOrNull() == null) TimelineItemAction.AddCaption else TimelineItemAction.EditCaption
+    }
+
+    else -> TimelineItemAction.Edit
 }
