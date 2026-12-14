@@ -239,6 +239,59 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `double tapping an editable own message opens the editor even without reaction permission`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>()
+        val timelineItem = aTimelineItemEvent(isMine = true, isEditable = true)
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(
+                    timelineItems = persistentListOf(timelineItem),
+                    timelineRoomInfo = aTimelineRoomInfo(userHasPermissionToSendReaction = false),
+                ),
+                userEventPermissions = aUserEventPermissions(canSendReaction = false),
+                eventSink = eventsRecorder,
+            ),
+        )
+
+        onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
+
+        eventsRecorder.assertSingle(MessagesEvent.HandleAction(TimelineItemAction.Edit, timelineItem))
+    }
+
+    @Test
+    fun `double tapping a non-editable own message emits no reaction`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(timelineItems = persistentListOf(aTimelineItemEvent(isMine = true))),
+                eventSink = eventsRecorder,
+            ),
+            onEventClick = { _, _ -> false },
+        )
+
+        onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
+    }
+
+    @Test
+    fun `double tapping an own message without send permission emits no edit or reaction`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
+        val timelineItem = aTimelineItemEvent(isMine = true, isEditable = true)
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(
+                    timelineItems = persistentListOf(timelineItem),
+                    timelineRoomInfo = aTimelineRoomInfo(userHasPermissionToSendMessage = false),
+                ),
+                userEventPermissions = aUserEventPermissions(canSendMessage = false),
+                eventSink = eventsRecorder,
+            ),
+            onEventClick = { _, _ -> false },
+        )
+
+        onNodeWithTag(TestTags.messageBubble.value).performTouchInput { doubleClick() }
+    }
+
+    @Test
     fun `double tapping a message without reaction permission emits no reaction`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
         setMessagesView(

@@ -70,6 +70,7 @@ import io.element.android.features.messages.api.timeline.voicemessages.composer.
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.actionlist.model.editAction
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStateView
 import io.element.android.features.messages.impl.link.LinkEvent
 import io.element.android.features.messages.impl.link.LinkView
@@ -380,6 +381,7 @@ fun MessagesView(
                             },
                             onReactionClick = ::onEmojiReactionClick,
                             onDoubleTapReaction = ::onDoubleTapReaction,
+                            onDoubleTapEdit = { event -> onActionSelected(event.editAction(), event) },
                             onReactionLongClick = ::onEmojiReactionLongClick,
                             onMoreReactionsClick = ::onMoreReactionsClick,
                             onReadReceiptClick = { event ->
@@ -600,6 +602,7 @@ private fun MessagesViewContent(
     onLinkClick: (Link, Boolean) -> Unit,
     onReactionClick: (key: String, TimelineItem.Event) -> Unit,
     onDoubleTapReaction: (TimelineItem.Event) -> Unit,
+    onDoubleTapEdit: (TimelineItem.Event) -> Unit,
     onReactionLongClick: (key: String, TimelineItem.Event) -> Unit,
     onMoreReactionsClick: (TimelineItem.Event) -> Unit,
     onReadReceiptClick: (TimelineItem.Event) -> Unit,
@@ -665,6 +668,7 @@ private fun MessagesViewContent(
                 onSwipeToReply = onSwipeToReply,
                 onReactionClick = onReactionClick,
                 onDoubleTapReaction = onDoubleTapReaction,
+                onDoubleTapEdit = onDoubleTapEdit,
                 onReactionLongClick = onReactionLongClick,
                 onMoreReactionsClick = onMoreReactionsClick,
                 onReadReceiptClick = onReadReceiptClick,

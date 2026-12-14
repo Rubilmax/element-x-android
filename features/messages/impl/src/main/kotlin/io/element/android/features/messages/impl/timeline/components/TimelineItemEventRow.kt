@@ -202,6 +202,7 @@ fun TimelineItemEventRow(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
+    onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
     allowMediaBubbleClick: Boolean = false,
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit = { contentModifier, onContentLayoutChange ->
@@ -262,8 +263,13 @@ fun TimelineItemEventRow(
     }
 
     val canReply = timelineRoomInfo.userHasPermissionToSendMessage && event.canBeRepliedTo
-    val canReact = !selectionData.isSelectionModeActive && timelineRoomInfo.userHasPermissionToSendReaction && event.content.canReact()
-    val onDoubleClick = onDoubleTapReaction.takeIf { canReact }?.let { onReact -> { onReact(event) } }
+    val doubleTapAction = when {
+        selectionData.isSelectionModeActive -> null
+        event.isMine -> onDoubleTapEdit.takeIf { event.isRemote && event.isEditable && timelineRoomInfo.userHasPermissionToSendMessage }
+        timelineRoomInfo.userHasPermissionToSendReaction && event.content.canReact() -> onDoubleTapReaction
+        else -> null
+    }
+    val onDoubleClick = doubleTapAction?.let { action -> { action(event) } }
     val accessibilityActions = rememberTimelineItemAccessibilityActions(
         isEnabled = !isSelectionToggle,
         canReply = canReply,
