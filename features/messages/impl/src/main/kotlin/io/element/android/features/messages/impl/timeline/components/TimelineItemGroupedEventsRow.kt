@@ -62,8 +62,8 @@ fun TimelineItemGroupedEventsRow(
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
     onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     animateExpansion: Boolean = true,
-    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
-        { event, contentModifier, onContentLayoutChange ->
+    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit =
+        { event, contentModifier, onContentLayoutChange, _ ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
                 content = event.content,
@@ -140,8 +140,8 @@ private fun TimelineItemGroupedEventsRowContent(
     onDoubleTapReaction: ((TimelineItem.Event) -> Unit)? = null,
     onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     animateExpansion: Boolean = true,
-    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
-        { event, contentModifier, onContentLayoutChange ->
+    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit =
+        { event, contentModifier, onContentLayoutChange, _ ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
                 content = event.content,

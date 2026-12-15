@@ -96,14 +96,15 @@ internal fun TimelineItemRow(
     onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     animateSizeChanges: Boolean = true,
     onMediaClick: ((TimelineItem.Event) -> Unit)? = null,
-    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit =
-        { event, contentModifier, onContentLayoutChange ->
+    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit =
+        { event, contentModifier, onContentLayoutChange, onDoubleClick ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
                 onContentClick = { (onMediaClick ?: onContentClick)(event) },
                 onGalleryItemClick = { index -> onGalleryItemClick(event, index) },
+                onDoubleClick = onDoubleClick,
                 onLongClick = { onLongClick(event) },
                 onLinkClick = onLinkClick,
                 onLinkLongClick = onLinkLongClick,
@@ -209,7 +210,7 @@ private fun TimelineItemRowContent(
     onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
     animateSizeChanges: Boolean = true,
-    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
+    eventContentView: @Composable (TimelineItem.Event, Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit,
 ) {
     Box(modifier) {
         when (timelineItem) {
@@ -330,8 +331,8 @@ private fun TimelineItemRowContent(
                             onGalleryItemClick = { index -> onGalleryItemClick(timelineItem, index) },
                             eventSink = eventSink,
                             selectionData = selectionData,
-                            eventContentView = { contentModifier, onContentLayoutChange ->
-                                eventContentView(timelineItem, contentModifier, onContentLayoutChange)
+                            eventContentView = { contentModifier, onContentLayoutChange, onDoubleClick ->
+                                eventContentView(timelineItem, contentModifier, onContentLayoutChange, onDoubleClick)
                             },
                         )
                     }

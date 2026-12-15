@@ -60,6 +60,8 @@ import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionBottomSheet
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionEvent
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionState
+import io.element.android.features.messages.impl.timeline.components.event.aGalleryItem
+import io.element.android.features.messages.impl.timeline.components.event.aTimelineItemGalleryContent
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryEvent
 import io.element.android.features.messages.impl.timeline.components.receipt.aReadReceiptData
 import io.element.android.features.messages.impl.timeline.components.receipt.bottomsheet.ReadReceiptBottomSheetEvent
@@ -352,6 +354,60 @@ class MessagesViewTest : RobolectricTest() {
             messageText = timestamp,
             mediaLabel = CommonStrings.common_video,
         )
+    }
+
+    @Test
+    fun `double tapping an image reacts without opening the media viewer`() = runAndroidComposeUiTest {
+        val events = EventsRecorder<MessagesEvent>()
+        val event = aTimelineItemEvent(content = aTimelineItemImageContent())
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(timelineItems = persistentListOf(event)),
+                eventSink = events,
+            ),
+        )
+
+        val label = checkNotNull(activity).getString(CommonStrings.common_image)
+        onNodeWithContentDescription(label, useUnmergedTree = true).performTouchInput { doubleClick() }
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+
+        events.assertSingle(MessagesEvent.ToggleReaction("❤️", event.eventOrTransactionId, countTowardsRanking = false))
+    }
+
+    @Test
+    fun `double tapping an editable own video opens the caption editor`() = runAndroidComposeUiTest {
+        val events = EventsRecorder<MessagesEvent>()
+        val event = aTimelineItemEvent(isMine = true, isEditable = true, content = aTimelineItemVideoContent())
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(timelineItems = persistentListOf(event)),
+                eventSink = events,
+            ),
+        )
+
+        val label = checkNotNull(activity).getString(CommonStrings.common_video)
+        onNodeWithContentDescription(label, useUnmergedTree = true).performTouchInput { doubleClick() }
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+
+        events.assertSingle(MessagesEvent.HandleAction(TimelineItemAction.AddCaption, event))
+    }
+
+    @Test
+    fun `double tapping a gallery thumbnail reacts without opening the gallery`() = runAndroidComposeUiTest {
+        val events = EventsRecorder<MessagesEvent>()
+        val thumbnail = aGalleryItem(filename = "second.jpg")
+        val event = aTimelineItemEvent(content = aTimelineItemGalleryContent(items = listOf(aGalleryItem(), thumbnail)))
+        setMessagesView(
+            state = aMessagesState(
+                timelineState = aTimelineState(timelineItems = persistentListOf(event)),
+                eventSink = events,
+            ),
+        )
+
+        onNodeWithContentDescription(thumbnail.filename, useUnmergedTree = true).performTouchInput { doubleClick() }
+        mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+
+        events.assertSingle(MessagesEvent.ToggleReaction("❤️", event.eventOrTransactionId, countTowardsRanking = false))
     }
 
     @Test
@@ -983,21 +1039,32 @@ private fun AndroidComposeUiTest<ComponentActivity>.assertMediaTapTargets(
     caption: String? = null,
 ) {
     val events = EventsRecorder<ActionListEvent>()
-    val openMedia = EnsureCalledOnceWithTwoParamsAndResult(expectedParam1 = true, expectedParam2 = event, result = true)
+    val mediaOpens = EventsRecorder<Pair<Boolean, TimelineItem.Event>>()
     val state = aMessagesState(
         timelineState = aTimelineState(timelineItems = persistentListOf(event), useNewTimelineEventRenderer = true),
         actionListState = anActionListState(eventSink = events),
     )
-    setMessagesView(state = state, onEventClick = openMedia)
+    setMessagesView(
+        state = state,
+        onEventClick = { isLive, clickedEvent ->
+            mediaOpens(isLive to clickedEvent)
+            true
+        },
+    )
 
     val label = checkNotNull(activity).getString(mediaLabel)
     val mediaDescription = caption?.let { "$label: $it" } ?: label
     // The aligned timestamp layout can also compose a copy to measure offscreen.
     onAllNodesWithText(messageText, useUnmergedTree = true).onFirst().assertIsDisplayed().performTouchInput { click() }
-    mainClock.advanceTimeBy(ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+    val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
+    mainClock.advanceTimeBy(doubleTapTimeout + 1)
+    mainClock.autoAdvance = false
     onAllNodesWithContentDescription(mediaDescription, useUnmergedTree = true).onFirst().assertIsDisplayed().performTouchInput { click() }
+    mainClock.advanceTimeBy(doubleTapTimeout / 2)
+    runOnIdle { mediaOpens.assertEmpty() }
+    mainClock.advanceTimeBy(doubleTapTimeout + 1)
 
-    openMedia.assertSuccess()
+    runOnIdle { mediaOpens.assertSingle(true to event) }
     events.assertSingle(ActionListEvent.ComputeForMessage(event, state.userEventPermissions, startCollapsed = true))
 }
 

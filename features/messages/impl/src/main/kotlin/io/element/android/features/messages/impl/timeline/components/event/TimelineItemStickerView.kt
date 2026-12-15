@@ -54,6 +54,7 @@ fun TimelineItemStickerView(
     onShowClick: () -> Unit,
     contentValidationState: ContentValidationState,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val description = content.bestDescription.takeIf { it.isNotEmpty() } ?: stringResource(CommonStrings.common_image)
 
@@ -83,6 +84,7 @@ fun TimelineItemStickerView(
                                 Modifier
                                     .combinedClickable(
                                         onClick = onContentClick,
+                                        onDoubleClick = onDoubleClick,
                                         onLongClick = onLongClick,
                                         onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
                                     )
