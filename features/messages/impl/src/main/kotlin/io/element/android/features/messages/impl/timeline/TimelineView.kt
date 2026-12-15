@@ -556,8 +556,9 @@ private fun BoxScope.TimelineScrollHelper(
     }
     val (hasUnreadAbove, newestVisibleUnreadEventId) = unreadViewportState
     val isJumpToUnreadVisible = hasUnreadAbove || forceJumpToReadMarkerVisibility
+    val latestOnAdvanceReadMarker by rememberUpdatedState(onAdvanceReadMarker)
     LifecycleResumeEffect(isScrollFinished, newestVisibleUnreadEventId) {
-        if (isScrollFinished) newestVisibleUnreadEventId?.let(onAdvanceReadMarker)
+        if (isScrollFinished) newestVisibleUnreadEventId?.let(latestOnAdvanceReadMarker)
         onPauseOrDispose { }
     }
     val isJumpToBottomVisible = !canAutoScroll || forceJumpToBottomVisibility || !isLive
