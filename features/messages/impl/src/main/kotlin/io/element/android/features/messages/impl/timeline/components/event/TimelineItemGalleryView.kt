@@ -67,6 +67,7 @@ fun TimelineItemGalleryView(
     onGalleryItemClick: (Int) -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val totalItems = content.items.size
     val showOverflow = totalItems > MAX_TILES
@@ -84,18 +85,21 @@ fun TimelineItemGalleryView(
                     item = content.items[0],
                     onClick = { onGalleryItemClick(0) },
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                 )
                 2 -> TwoItemLayout(
                     eventId = eventId,
                     items = content.items,
                     onItemClick = onGalleryItemClick,
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                 )
                 3 -> ThreeItemLayout(
                     eventId = eventId,
                     items = content.items,
                     onItemClick = onGalleryItemClick,
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                 )
                 else -> FourPlusItemLayout(
                     eventId = eventId,
@@ -104,6 +108,7 @@ fun TimelineItemGalleryView(
                     overflowCount = overflowCount,
                     onItemClick = onGalleryItemClick,
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                 )
             }
         }
@@ -116,6 +121,7 @@ private fun SingleItemLayout(
     item: GalleryItem,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    onDoubleClick: (() -> Unit)?,
 ) {
     GalleryItemCell(
         eventId = eventId,
@@ -124,6 +130,7 @@ private fun SingleItemLayout(
         remainingCount = 0,
         onClick = onClick,
         onLongClick = onLongClick,
+        onDoubleClick = onDoubleClick,
         modifier = Modifier
             .width(GALLERY_WIDTH)
             .height(SINGLE_IMAGE_HEIGHT),
@@ -136,6 +143,7 @@ private fun TwoItemLayout(
     items: ImmutableList<GalleryItem>,
     onItemClick: (Int) -> Unit,
     onLongClick: (() -> Unit)?,
+    onDoubleClick: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.width(GALLERY_WIDTH),
@@ -149,6 +157,7 @@ private fun TwoItemLayout(
                 remainingCount = 0,
                 onClick = { onItemClick(index) },
                 onLongClick = onLongClick,
+                onDoubleClick = onDoubleClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(TWO_IMAGE_ROW_HEIGHT),
@@ -163,6 +172,7 @@ private fun ThreeItemLayout(
     items: ImmutableList<GalleryItem>,
     onItemClick: (Int) -> Unit,
     onLongClick: (() -> Unit)?,
+    onDoubleClick: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.width(GALLERY_WIDTH),
@@ -175,6 +185,7 @@ private fun ThreeItemLayout(
             remainingCount = 0,
             onClick = { onItemClick(0) },
             onLongClick = onLongClick,
+            onDoubleClick = onDoubleClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SINGLE_IMAGE_HEIGHT),
@@ -191,6 +202,7 @@ private fun ThreeItemLayout(
                     remainingCount = 0,
                     onClick = { onItemClick(it) },
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                     modifier = Modifier
                         .weight(1f)
                         .height(TWO_IMAGE_ROW_HEIGHT),
@@ -208,6 +220,7 @@ private fun FourPlusItemLayout(
     overflowCount: Int,
     onItemClick: (Int) -> Unit,
     onLongClick: (() -> Unit)?,
+    onDoubleClick: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.width(GALLERY_WIDTH),
@@ -225,6 +238,7 @@ private fun FourPlusItemLayout(
                     remainingCount = 0,
                     onClick = { onItemClick(it) },
                     onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                     modifier = Modifier
                         .weight(1f)
                         .height(TWO_IMAGE_ROW_HEIGHT),
@@ -248,6 +262,7 @@ private fun FourPlusItemLayout(
                         remainingCount = if (isOverflowItem) overflowCount else 0,
                         onClick = { onItemClick(itemIndex) },
                         onLongClick = onLongClick,
+                        onDoubleClick = onDoubleClick,
                         modifier = Modifier
                             .weight(1f)
                             .height(bottomRowHeight),
@@ -266,6 +281,7 @@ private fun GalleryItemCell(
     remainingCount: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    onDoubleClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val eventContentValidationState = rememberEventContentValidationState(eventId, needsValidation = true)
@@ -292,6 +308,7 @@ private fun GalleryItemCell(
                     Modifier.combinedClickable(
                         onClick = onClick,
                         onLongClick = onLongClick,
+                        onDoubleClick = onDoubleClick,
                     )
                 } else {
                     Modifier

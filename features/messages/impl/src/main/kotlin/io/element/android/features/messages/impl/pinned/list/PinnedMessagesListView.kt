@@ -304,12 +304,13 @@ private fun PinnedMessagesListLoaded(
                             is TimelineEvent.ValidateMedia -> Unit
                         }
                     },
-                    eventContentView = { event, contentModifier, onContentLayoutChange ->
+                    eventContentView = { event, contentModifier, onContentLayoutChange, onDoubleClick ->
                         TimelineItemEventContentViewWrapper(
                             event = event,
                             timelineProtectionState = state.timelineProtectionState,
                             onContentClick = { onEventClick(event) },
                             onGalleryItemClick = { index -> onGalleryItemClick(event, index) },
+                            onDoubleClick = onDoubleClick,
                             onLongClick = { onMessageLongClick(event) },
                             onLinkClick = { link ->
                                 state.linkState.eventSink(LinkEvent.OnLinkClick(link))
@@ -344,6 +345,7 @@ private fun TimelineItemEventContentViewWrapper(
     timelineProtectionState: TimelineProtectionState,
     onContentClick: () -> Unit,
     onGalleryItemClick: (index: Int) -> Unit,
+    onDoubleClick: (() -> Unit)?,
     onLinkClick: (Link) -> Unit,
     onLinkLongClick: (Link) -> Unit,
     onLongClick: (() -> Unit)?,
@@ -362,6 +364,7 @@ private fun TimelineItemEventContentViewWrapper(
             content = event.content,
             timelineProtectionState = timelineProtectionState,
             onGalleryItemClick = onGalleryItemClick,
+            onDoubleClick = onDoubleClick,
             onLinkClick = onLinkClick,
             onLinkLongClick = onLinkLongClick,
             eventSink = { },
