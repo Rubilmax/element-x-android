@@ -49,6 +49,9 @@ class PreferencesAccountPresenterTest {
         )
         createPreferencesAccountPresenter(
             matrixClient = matrixClient,
+            featureFlagService = FakeFeatureFlagService(
+                initialState = mapOf(FeatureFlags.QrCodeLogin.key to false),
+            ),
             sessionEnterpriseService = FakeSessionEnterpriseService(
                 tweakMasUrlResult = { "tweaked $it" },
             ),
@@ -69,6 +72,7 @@ class PreferencesAccountPresenterTest {
             assertThat(loadedState.showSecureBackup).isFalse()
             assertThat(loadedState.canDeactivateAccount).isTrue()
             assertThat(loadedState.canReportBug).isTrue()
+            assertThat(loadedState.showLinkNewDevice).isFalse()
             assertThat(loadedState.accountManagementUrl).isEqualTo("tweaked null url")
             accountManagementUrlResult.assertions().isCalledOnce()
                 .with(value(null))
@@ -139,15 +143,12 @@ class PreferencesAccountPresenterTest {
     }
 
     @Test
-    fun `present - link new device`() = runTest {
+    fun `present - link new device is shown by default`() = runTest {
         createPreferencesAccountPresenter(
             matrixClient = FakeMatrixClient(
                 sessionId = A_SESSION_ID,
                 canDeactivateAccountResult = { true },
                 accountManagementUrlResult = { Result.success(null) },
-            ),
-            featureFlagService = FakeFeatureFlagService(
-                initialState = mapOf(FeatureFlags.QrCodeLogin.key to true)
             ),
         ).test {
             consumeItemsUntilPredicate { it.showLinkNewDevice }

@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withStarted
 import io.element.android.compound.theme.ElementTheme
@@ -119,6 +120,7 @@ import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.delay
@@ -348,11 +350,14 @@ fun TimelineView(
                 focusRequestState = state.focusRequestState,
                 displayJumpToUnread = state.displayJumpToUnread,
                 jumpToUnread = state.jumpToUnread,
+                timelineItems = state.timelineItems,
+                timelineItemResizes = timelineItemResizes,
                 areTimelineAnimationsEnabled = state.areTimelineAnimationsEnabled,
                 onScrollFinishAt = ::onScrollFinishAt,
                 onJumpToLive = ::onJumpToLive,
                 onFocusEventRender = ::onFocusEventRender,
                 onMarkAllAsRead = ::onMarkAllAsRead,
+                onAdvanceReadMarker = { state.eventSink(TimelineEvent.AdvanceReadMarker(it)) },
                 onFocusOnEvent = ::onFocusOnEvent,
             )
 
@@ -497,11 +502,14 @@ private fun BoxScope.TimelineScrollHelper(
     focusRequestState: FocusRequestState,
     displayJumpToUnread: Boolean,
     jumpToUnread: JumpToUnreadState,
+    timelineItems: ImmutableList<TimelineItem>,
+    timelineItemResizes: TimelineItemResizes,
     areTimelineAnimationsEnabled: Boolean,
     onScrollFinishAt: (Int) -> Unit,
     onJumpToLive: () -> Unit,
     onFocusEventRender: () -> Unit,
     onMarkAllAsRead: () -> Unit,
+    onAdvanceReadMarker: (EventId) -> Unit,
     onFocusOnEvent: (EventId) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -511,20 +519,48 @@ private fun BoxScope.TimelineScrollHelper(
             lazyListState.firstVisibleItemIndex < 3 && isLive
         }
     }
-    val isJumpToUnreadVisible by remember(jumpToUnread, forceJumpToReadMarkerVisibility) {
+    val readMarkerIndex = (jumpToUnread as? JumpToUnreadState.InWindow)?.let { boundary ->
+        boundary.index.takeIf { timelineItems.getOrNull(it)?.identifier() == boundary.itemId }
+    }
+    val unreadViewportState by remember(lazyListState, timelineItems, jumpToUnread, readMarkerIndex, isLive, timelineItemResizes) {
         derivedStateOf {
-            if (forceJumpToReadMarkerVisibility) return@derivedStateOf true
-            when (val jtu = jumpToUnread) {
-                JumpToUnreadState.Hidden -> false
-                // Marker is outside the loaded window — we have no on-screen anchor, so just show.
-                is JumpToUnreadState.OutOfWindow -> true
-                // Marker is in the loaded window — hide once it's scrolled into the visible range.
-                is JumpToUnreadState.InWindow -> {
-                    val lastVisibleIndex = lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
-                    jtu.index > lastVisibleIndex
+            val markerIndex = when (jumpToUnread) {
+                JumpToUnreadState.Hidden -> return@derivedStateOf false to null
+                is JumpToUnreadState.OutOfWindow -> return@derivedStateOf true to null
+                is JumpToUnreadState.InWindow -> readMarkerIndex ?: return@derivedStateOf false to null
+            }
+            val layout = lazyListState.layoutInfo
+            val extraHeight = timelineItemResizes.extraHeight
+            val visibleIndices = layout.visibleItemsInfo.mapNotNullTo(HashSet()) { item ->
+                item.index.takeIf {
+                    item.offset < layout.viewportEndOffset - extraHeight && item.offset + item.size > layout.viewportStartOffset &&
+                        timelineItems.getOrNull(item.index)?.identifier() == item.key
                 }
             }
+            val lastVisibleIndex = visibleIndices.maxOrNull() ?: return@derivedStateOf false to null
+            // A shorter viewport can hide the marker while the oldest unread message is still visible.
+            val hasUnreadAbove = (lastVisibleIndex + 1 until markerIndex).any { timelineItems[it] !is TimelineItem.Virtual }
+            if (hasUnreadAbove || !isLive || extraHeight != 0) return@derivedStateOf hasUnreadAbove to null
+            // Advance from the old read position only when the unread range is visible without a gap.
+            val newestVisibleUnreadEventId = (markerIndex - 1 downTo 0).asSequence()
+                .filter { timelineItems[it] !is TimelineItem.Virtual }
+                .takeWhile { it in visibleIndices }
+                .mapNotNull { index ->
+                    when (val row = timelineItems[index]) {
+                        is TimelineItem.Event -> row.eventId
+                        is TimelineItem.GroupedEvents -> row.events.lastOrNull()?.eventId
+                        is TimelineItem.Virtual -> null
+                    }
+                }
+                .lastOrNull()
+            false to newestVisibleUnreadEventId
         }
+    }
+    val (hasUnreadAbove, newestVisibleUnreadEventId) = unreadViewportState
+    val isJumpToUnreadVisible = hasUnreadAbove || forceJumpToReadMarkerVisibility
+    LifecycleResumeEffect(isScrollFinished, newestVisibleUnreadEventId) {
+        if (isScrollFinished) newestVisibleUnreadEventId?.let(onAdvanceReadMarker)
+        onPauseOrDispose { }
     }
     val isJumpToBottomVisible = !canAutoScroll || forceJumpToBottomVisibility || !isLive
     var jumpToLiveHandled by remember { mutableStateOf(true) }
@@ -587,8 +623,8 @@ private fun BoxScope.TimelineScrollHelper(
     fun jumpToReadMarker() {
         when (val jtu = jumpToUnread) {
             JumpToUnreadState.Hidden -> Unit
-            is JumpToUnreadState.InWindow -> coroutineScope.launch {
-                lazyListState.animateScrollToItemCenter(jtu.index)
+            is JumpToUnreadState.InWindow -> readMarkerIndex?.let { index ->
+                coroutineScope.launch { lazyListState.animateScrollToItemCenter(index) }
             }
             is JumpToUnreadState.OutOfWindow -> onFocusOnEvent(jtu.eventId)
         }
@@ -865,10 +901,11 @@ private fun TimelineViewWithReadMarker(
             state = aTimelineState(
                 timelineItems = timelineItems,
                 displayJumpToUnread = true,
-                // Index points past the loaded items, mirroring the real-world state the FAB
-                // represents: the user has scrolled past the read marker, so it's no longer in
-                // view. The actual scroll target doesn't matter for a static preview.
-                jumpToUnread = if (hasUnreadAbove) JumpToUnreadState.InWindow(timelineItems.size) else JumpToUnreadState.Hidden,
+                jumpToUnread = if (hasUnreadAbove) {
+                    JumpToUnreadState.InWindow(timelineItems.lastIndex, timelineItems.last().identifier())
+                } else {
+                    JumpToUnreadState.Hidden
+                },
                 newEventState = if (hasUnreadBelow) NewEventState.FromOther else NewEventState.None,
             ),
             timelineProtectionState = aTimelineProtectionState(),

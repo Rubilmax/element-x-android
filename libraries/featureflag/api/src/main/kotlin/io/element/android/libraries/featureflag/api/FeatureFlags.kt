@@ -93,7 +93,7 @@ enum class FeatureFlags(
         key = "feature.qr_code_login",
         title = "QR Code Login",
         description = "Allow logging in on other devices using a QR code.",
-        defaultValue = { false },
+        defaultValue = { true },
         isFinished = false,
     ),
     AllowBlackTheme(
@@ -116,7 +116,7 @@ enum class FeatureFlags(
         title = "Jump to unread messages",
         description = "Show a button to jump to the read marker, plus a count badge on the scroll-to-bottom button " +
             "when new messages arrive while scrolled away.",
-        defaultValue = { false },
+        defaultValue = { true },
         isFinished = false,
     ),
     SlashCommand(
