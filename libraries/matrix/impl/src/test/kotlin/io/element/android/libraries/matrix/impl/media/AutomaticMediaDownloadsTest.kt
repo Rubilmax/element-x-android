@@ -11,6 +11,7 @@ import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiTaskHandle
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.media.FakeMediaFile
@@ -41,6 +42,7 @@ import org.matrix.rustcomponents.sdk.RoomMessageLikeEvent
 import org.matrix.rustcomponents.sdk.RoomMessageLikeEventsListener
 import uniffi.ruma_events.MessageLikeEventType
 import java.io.File
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomaticMediaDownloadsTest {
@@ -65,6 +67,8 @@ class AutomaticMediaDownloadsTest {
         val tempFile = temporaryFolder.newFile().apply { writeText("media") }
         val loader = mockk<MatrixMediaLoader>()
         coEvery { loader.downloadMediaFile(any(), "application/pdf", null, true) } returns Result.success(FakeMediaFile(tempFile.path))
+        coEvery { loader.downloadMediaFile(MediaSource("mxc://example.org/unavailable"), "application/pdf", null, true) } returns
+            Result.failure(IOException("Download failed"))
         val matrixClient = FakeMatrixClient(
             sessionCoroutineScope = backgroundScope,
             roomListService = FakeRoomListService(allRooms = roomList),
@@ -95,20 +99,36 @@ class AutomaticMediaDownloadsTest {
             contentJson = """{"msgtype":"m.file","body":"file.pdf","url":"mxc://example.org/file","info":{"mimetype":"application/pdf"}}""",
             encryptionInfo = null,
         )
-        checkNotNull(room.listener).onEvent(event)
+        val listener = checkNotNull(room.listener)
+        listener.onEvent(event.copy(sender = matrixClient.sessionId.value))
+        listener.onEvent(event.copy(contentJson = """{"msgtype":"m.text","body":"hello"}"""))
+        runCurrent()
+        coVerify(exactly = 0) { loader.downloadMediaFile(any(), any(), any(), any()) }
+
+        listener.onEvent(event.copy(contentJson = event.contentJson.replace("/file\"", "/unavailable\"")))
+        listener.onEvent(event)
         runCurrent()
         val files = File(temporaryFolder.root, "Element X/Room").listFiles().orEmpty()
         assertThat(files.single().readText()).isEqualTo("media")
 
         checkNotNull(room.listener).onEvent(event)
         runCurrent()
-        coVerify(exactly = 1) { loader.downloadMediaFile(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { loader.downloadMediaFile(MediaSource("mxc://example.org/file"), any(), any(), any()) }
 
         appPreferences.setAutomaticMediaDownloadEnabledForNewRooms(true)
         preferences.setAutomaticMediaDownloadEnabled(roomId, false)
         runCurrent()
         assertThat(room.listener).isNull()
         assertThat(newRoom.listener).isNull()
+
+        sdkClient.joinedRooms = listOf(newRoom)
+        roomList.summaries.value = listOf(aRoomSummary(newRoomId))
+        runCurrent()
+        sdkClient.joinedRooms = listOf(room, newRoom)
+        roomList.summaries.value = listOf(aRoomSummary(roomId), aRoomSummary(newRoomId))
+        runCurrent()
+        assertThat(preferences.isAutomaticMediaDownloadEnabled(roomId).first()).isFalse()
+        assertThat(room.listener).isNull()
     }
 
     private class TestRoom(private val roomId: RoomId) : Room(NoHandle) {
