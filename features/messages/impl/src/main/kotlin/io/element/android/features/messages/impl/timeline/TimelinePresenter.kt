@@ -205,7 +205,7 @@ class TimelinePresenter(
                     val items = timelineItems
                     val targetIndex = items.indexOfReadPosition(setOf(eventId))
                     val readIndex = items.indexOfReadPosition(setOfNotNull(fullyReadThroughEventId, roomFullyReadEventId))
-                    if (targetIndex < 0 || (readIndex >= 0 && targetIndex >= readIndex)) return@withLock
+                    if (targetIndex < 0 || readIndex in 0..targetIndex) return@withLock
                     room.liveTimeline.sendReadReceipt(eventId, ReceiptType.FULLY_READ)
                         .onSuccess { fullyReadThroughEventId = eventId }
                         .onFailure { Timber.tag(tag).w(it, "Failed to advance the room read marker") }
@@ -513,12 +513,13 @@ class TimelinePresenter(
 
         val latestConfirmedSentEventId = remember(canAdvanceReadMarker, timelineItems) {
             if (!canAdvanceReadMarker) return@remember null
-            timelineItems.asSequence()
+            val latestConfirmedEvent = timelineItems.asSequence()
                 .filterIsInstance<TimelineItem.Event>()
                 .firstOrNull {
                     it.isMine && it.eventId != null && it.content !is TimelineItemStateContent &&
                         (it.localSendState == null || it.localSendState is LocalEventSendState.Sent)
-                }?.eventId
+                }
+            latestConfirmedEvent?.eventId
         }
         LaunchedEffect(latestConfirmedSentEventId) {
             latestConfirmedSentEventId?.let(::advanceReadMarker)
