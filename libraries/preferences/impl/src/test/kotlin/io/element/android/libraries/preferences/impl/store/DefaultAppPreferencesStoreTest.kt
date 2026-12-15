@@ -35,6 +35,15 @@ class DefaultAppPreferencesStoreTest {
     )
 
     @Test
+    fun `automatic media downloads are enabled by default and persist changes`() = runTest {
+        val store = createStore()
+        assertThat(store.isAutomaticMediaDownloadEnabledForNewRooms().first()).isTrue()
+
+        store.setAutomaticMediaDownloadEnabledForNewRooms(false)
+        assertThat(store.isAutomaticMediaDownloadEnabledForNewRooms().first()).isFalse()
+    }
+
+    @Test
     fun `live location minimum distance defaults to 10`() = runTest {
         val store = DefaultAppPreferencesStore(
             buildMeta = buildMeta,

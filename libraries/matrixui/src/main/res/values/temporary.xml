@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="common_shared_contact">Shared contact</string>
+    <string name="common_automatic_media_download">Automatic media download</string>
+    <string name="action_allow_media_storage_access">Allow storage access</string>
+    <string name="common_automatic_media_download_storage_permission_description">Allow storage access to make future downloads available to backup apps.</string>
 </resources>

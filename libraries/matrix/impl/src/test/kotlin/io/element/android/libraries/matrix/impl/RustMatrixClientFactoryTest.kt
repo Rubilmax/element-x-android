@@ -126,6 +126,7 @@ fun TestScope.createRustMatrixClientFactory(
     sqliteStoreBuilderProvider = sqliteStoreBuilderProvider,
     clientBuilderEnterpriseHook = FakeClientBuilderEnterpriseHook(),
     innerMatrixClientFactory = createRustMatrixClientInnerFactory(sessionStore, workManagerScheduler),
+    automaticMediaDownloads = { _, _ -> },
 )
 
 private fun TestScope.createRustMatrixClientInnerFactory(

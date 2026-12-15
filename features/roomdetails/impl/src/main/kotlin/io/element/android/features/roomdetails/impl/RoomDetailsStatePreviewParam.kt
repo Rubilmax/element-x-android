@@ -61,6 +61,7 @@ open class RoomDetailsStatePreviewParam : PreviewParameterProvider<RoomDetailsSt
             aSharedHistoryRoomDetailsState(roomHistoryVisibility = RoomHistoryVisibility.Joined),
             aSharedHistoryRoomDetailsState(roomHistoryVisibility = RoomHistoryVisibility.Shared),
             aSharedHistoryRoomDetailsState(roomHistoryVisibility = RoomHistoryVisibility.WorldReadable),
+            aRoomDetailsState(automaticMediaDownloadEnabled = false),
             // Add other state here
         )
 }
@@ -92,6 +93,7 @@ fun aDmRoomMember(
 )
 
 fun aRoomDetailsState(
+    automaticMediaDownloadEnabled: Boolean? = true,
     roomId: RoomId = RoomId("!aRoomId:domain.com"),
     roomName: String = "Marketing",
     roomAlias: RoomAlias? = RoomAlias("#marketing:domain.com"),
@@ -129,6 +131,7 @@ fun aRoomDetailsState(
     hasNewContent: Boolean = false,
     eventSink: (RoomDetailsEvent) -> Unit = {},
 ) = RoomDetailsState(
+    automaticMediaDownloadEnabled = automaticMediaDownloadEnabled,
     roomId = roomId,
     roomName = roomName,
     roomAlias = roomAlias,

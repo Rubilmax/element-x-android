@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_media_settings_title">Media management</string>
+    <string name="screen_media_settings_automatic_download_description">Default for newly joined rooms. Decrypted photos and videos go to shared folders under DCIM/Element X, where apps like Google Photos or Immich can back them up.</string>
+</resources>

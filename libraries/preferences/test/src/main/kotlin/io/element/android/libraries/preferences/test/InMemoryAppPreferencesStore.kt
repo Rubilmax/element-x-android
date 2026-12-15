@@ -39,6 +39,7 @@ class InMemoryAppPreferencesStore(
     callRingtoneChannelVersion: Int = 0,
     callRingtoneDisplayName: String? = null,
 ) : AppPreferencesStore {
+    private val automaticMediaDownloadForNewRooms = MutableStateFlow(true)
     private val isDeveloperModeEnabled = MutableStateFlow(isDeveloperModeEnabled)
     private val isOtherAccountsExpanded = MutableStateFlow(isOtherAccountsExpanded)
     private val customElementCallBaseUrl = MutableStateFlow(customElementCallBaseUrl)
@@ -56,6 +57,12 @@ class InMemoryAppPreferencesStore(
     private val callRingtone = MutableStateFlow(callRingtone)
     private val callRingtoneChannelVersion = MutableStateFlow(callRingtoneChannelVersion)
     private val callRingtoneDisplayName = MutableStateFlow(callRingtoneDisplayName)
+
+    override fun isAutomaticMediaDownloadEnabledForNewRooms(): Flow<Boolean> = automaticMediaDownloadForNewRooms
+
+    override suspend fun setAutomaticMediaDownloadEnabledForNewRooms(enabled: Boolean) {
+        automaticMediaDownloadForNewRooms.value = enabled
+    }
 
     override suspend fun setDeveloperModeEnabled(enabled: Boolean) {
         isDeveloperModeEnabled.value = enabled

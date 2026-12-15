@@ -31,6 +31,7 @@ import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDis
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
+import io.element.android.libraries.matrix.ui.media.AutomaticMediaDownloadPreference
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.compose.LocalAnalyticsService
@@ -52,7 +53,7 @@ fun MediaSettingsView(
     PreferencePage(
         modifier = modifier,
         onBackClick = onBackClick,
-        title = stringResource(id = CommonStrings.common_media_upload_quality),
+        title = stringResource(id = R.string.screen_media_settings_title),
         snackbarHost = {
             SnackbarHost(
                 snackbarHostState,
@@ -60,6 +61,13 @@ fun MediaSettingsView(
             )
         }
     ) {
+        state.automaticMediaDownloadEnabled?.let { enabled ->
+            AutomaticMediaDownloadPreference(
+                enabled = enabled,
+                description = stringResource(R.string.screen_media_settings_automatic_download_description),
+                onEnabledChanged = { state.eventSink(MediaSettingsEvent.SetAutomaticMediaDownload(it)) },
+            )
+        }
         val compressImages = state.mediaOptimizationState?.shouldCompressImages
 
         when (state.mediaOptimizationState) {
