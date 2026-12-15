@@ -6,6 +6,18 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+pluginManagement {
+    repositories {
+        // The Kotlin DSL plugin resolves its Kotlin dependencies here, before configuring the build's dependencies.
+        maven {
+            name = "MavenCentralGoogleMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
 rootProject.name = "ElementX_plugins"
 
 dependencyResolutionManagement {

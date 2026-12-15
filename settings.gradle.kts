@@ -78,9 +78,8 @@ dependencyResolutionManagement {
             name = "MavenCentralGoogleMirror"
             url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
         }
-        mavenCentral()
-        // This is also Maven Central. Restrict it to our own dependencies, that we may need right after their release, so
-        // dependencies missing from Maven Central are not requested twice to it.
+        // Check the alternate Maven Central endpoint for our own dependencies while the mirror catches up.
+        // The default endpoint can rate-limit CI before Gradle reaches this repository.
         maven {
             url = uri("https://repo1.maven.org/maven2/")
             content {
@@ -88,6 +87,7 @@ dependencyResolutionManagement {
                 includeGroup("io.element.android")
             }
         }
+        mavenCentral()
         flatDir {
             dirs("libraries/matrix/libs")
         }
