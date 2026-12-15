@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
  */
 
 package io.element.android.libraries.matrix.impl.media
@@ -12,6 +13,7 @@ import android.content.Context
 import android.database.MatrixCursor
 import android.provider.MediaStore
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.test.media.FakeMediaFile
@@ -45,7 +47,7 @@ class AutomaticMediaStorageTest : RobolectricTest() {
         val queryArgs = slot<Array<String>>()
         every { resolver.query(collection, any(), any(), capture(queryArgs), null) } answers {
             MatrixCursor(arrayOf(MediaStore.MediaColumns._ID)).apply {
-                if (published) addRow(arrayOf(1))
+                if (published) newRow().add(1)
             }
         }
         every { resolver.insert(collection, capture(initialValues)) } returns uri
@@ -81,7 +83,7 @@ class AutomaticMediaStorageTest : RobolectricTest() {
         every { resolver.delete(uri, null, null) } returns 1
 
         val media = IncomingMedia("\$video", MediaSource("mxc://example.org/video"), "video/mp4", "video.mp4")
-        val result = runCatching {
+        val result = runCatchingExceptions {
             storage.save(media, "Room", RoomId("!room:example.org")) { FakeMediaFile(downloadedFile.path) }
         }
 

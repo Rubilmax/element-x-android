@@ -252,7 +252,7 @@ fun RoomDetailsView(
                     AutomaticMediaDownloadPreference(
                         enabled = enabled,
                         description = stringResource(R.string.screen_room_details_automatic_media_download_description),
-                        onEnabledChanged = { state.eventSink(RoomDetailsEvent.SetAutomaticMediaDownload(it)) },
+                        onEnabledChange = { state.eventSink(RoomDetailsEvent.SetAutomaticMediaDownload(it)) },
                     )
                 }
                 PinnedMessagesItem(
