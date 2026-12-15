@@ -65,7 +65,7 @@ fun MediaSettingsView(
             AutomaticMediaDownloadPreference(
                 enabled = enabled,
                 description = stringResource(R.string.screen_media_settings_automatic_download_description),
-                onEnabledChanged = { state.eventSink(MediaSettingsEvent.SetAutomaticMediaDownload(it)) },
+                onEnabledChange = { state.eventSink(MediaSettingsEvent.SetAutomaticMediaDownload(it)) },
             )
         }
         val compressImages = state.mediaOptimizationState?.shouldCompressImages

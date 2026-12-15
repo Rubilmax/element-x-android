@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
  */
 
 package io.element.android.libraries.matrix.ui.media
@@ -11,11 +12,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -28,16 +31,19 @@ import io.element.android.libraries.matrix.ui.R
 fun AutomaticMediaDownloadPreference(
     enabled: Boolean,
     description: String,
-    onEnabledChanged: (Boolean) -> Unit,
+    onEnabledChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    ListItem(
-        content = { Text(stringResource(R.string.common_automatic_media_download)) },
-        supportingContent = { Text(description) },
-        trailingContent = ListItemContent.Switch(checked = enabled),
-        onClick = { onEnabledChanged(!enabled) },
-    )
-    if (enabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-        LegacyMediaStoragePermission()
+    Column(modifier) {
+        ListItem(
+            content = { Text(stringResource(R.string.common_automatic_media_download)) },
+            supportingContent = { Text(description) },
+            trailingContent = ListItemContent.Switch(checked = enabled),
+            onClick = { onEnabledChange(!enabled) },
+        )
+        if (enabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            LegacyMediaStoragePermission()
+        }
     }
 }
 
