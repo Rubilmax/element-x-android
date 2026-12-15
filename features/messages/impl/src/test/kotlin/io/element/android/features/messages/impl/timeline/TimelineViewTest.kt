@@ -11,10 +11,12 @@
 package io.element.android.features.messages.impl.timeline
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
@@ -38,6 +41,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemUnknownContent
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemLastForwardIndicatorModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemLoadingIndicatorModel
+import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemTypingNotificationModel
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
@@ -133,6 +137,78 @@ class TimelineViewTest : RobolectricTest() {
         val contentDescription = activity!!.getString(CommonStrings.a11y_jump_to_bottom)
         onNodeWithContentDescription(contentDescription).performClick()
         eventsRecorder.assertSingle(TimelineEvent.JumpToLive)
+    }
+
+    @Test
+    fun `resizing the timeline only shows jump to unread when unread messages are above the viewport`() = runAndroidComposeUiTest {
+        val firstUnreadIndex = 1
+        val readMarkerIndex = 3
+        val lazyListState = LazyListState()
+        val latestEventId = EventId("\$latest")
+        val readMarkerId = UniqueId("read_marker")
+        val readPositions = mutableListOf<EventId>()
+        var viewportHeight by mutableStateOf(480.dp)
+        val timelineItems = persistentListOf(
+            aTimelineItemEvent(eventId = latestEventId, content = aTimelineItemTextContent(body = "Latest message")),
+            aTimelineItemEvent(content = aTimelineItemTextContent(body = "First unread message")),
+            aTimelineItemDaySeparator(),
+            TimelineItem.Virtual(readMarkerId, TimelineItemReadMarkerModel),
+            aTimelineItemEvent(content = aTimelineItemTextContent(body = "Read message")),
+        )
+        var state by mutableStateOf(
+            aTimelineState(
+                timelineItems = timelineItems,
+                displayJumpToUnread = true,
+                jumpToUnread = JumpToUnreadState.InWindow(readMarkerIndex, readMarkerId),
+                eventSink = { if (it is TimelineEvent.AdvanceReadMarker) readPositions.add(it.eventId) },
+            )
+        )
+        setSafeContent(clearAndroidUiDispatcher = true) {
+            TimelineView(
+                state = state,
+                timelineProtectionState = aTimelineProtectionState(),
+                modifier = Modifier.height(viewportHeight),
+                lazyListState = lazyListState,
+                onUserDataClick = {},
+                onLinkClick = {},
+                onContentClick = {},
+                onMessageLongClick = {},
+                onSwipeToReply = {},
+                onReactionClick = { _, _ -> },
+                onReactionLongClick = { _, _ -> },
+                onMoreReactionsClick = {},
+                onReadReceiptClick = {},
+                onGalleryItemClick = { _, _ -> },
+                onJoinCallClick = {},
+            )
+        }
+        val jumpToUnread = onNodeWithTag(TestTags.jumpToUnreadButton.value)
+        jumpToUnread.assertDoesNotExist()
+        assertThat(readPositions.toSet()).containsExactly(latestEventId)
+        val fullLayout = lazyListState.layoutInfo
+        fun heightBeforeItem(index: Int) = with(density) {
+            (fullLayout.visibleItemsInfo.first { it.index == index }.offset + fullLayout.beforeContentPadding - 1).toDp()
+        }
+
+        viewportHeight = heightBeforeItem(readMarkerIndex)
+        jumpToUnread.assertDoesNotExist()
+        assertThat(lazyListState.layoutInfo.visibleItemsInfo.map { it.index }).contains(firstUnreadIndex)
+        assertThat(lazyListState.layoutInfo.visibleItemsInfo.map { it.index }).doesNotContain(readMarkerIndex)
+
+        readPositions.clear()
+        viewportHeight = heightBeforeItem(firstUnreadIndex)
+        jumpToUnread.assertExists()
+        assertThat(lazyListState.layoutInfo.visibleItemsInfo.map { it.index }).containsExactly(0)
+        assertThat(lazyListState.firstVisibleItemIndex).isEqualTo(0)
+        assertThat(lazyListState.firstVisibleItemScrollOffset).isEqualTo(0)
+        assertThat(readPositions).isEmpty()
+
+        // The list can update before the presenter publishes the new read boundary.
+        val updatedMarker = TimelineItem.Virtual(UniqueId("updated_read_marker"), TimelineItemReadMarkerModel)
+        state = state.copy(timelineItems = timelineItems.replacingAt(readMarkerIndex, updatedMarker))
+        viewportHeight = 480.dp
+        jumpToUnread.assertDoesNotExist()
+        assertThat(readPositions).isEmpty()
     }
 
     @Test
