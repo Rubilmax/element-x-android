@@ -207,8 +207,13 @@ class TimelineViewTest : RobolectricTest() {
         assertThat(lazyListState.firstVisibleItemScrollOffset).isEqualTo(0)
         assertThat(readPositions).isEmpty()
 
+        jumpToUnread.performClick()
+        waitForIdle()
+        assertThat(lazyListState.layoutInfo.visibleItemsInfo.map { it.index }).contains(readMarkerIndex)
+
         // The list can update before the presenter publishes the new read boundary.
         val updatedMarker = TimelineItem.Virtual(UniqueId("updated_read_marker"), TimelineItemReadMarkerModel)
+        readPositions.clear()
         state = state.copy(timelineItems = timelineItems.replacingAt(readMarkerIndex, updatedMarker))
         viewportHeight = 480.dp
         jumpToUnread.assertDoesNotExist()
