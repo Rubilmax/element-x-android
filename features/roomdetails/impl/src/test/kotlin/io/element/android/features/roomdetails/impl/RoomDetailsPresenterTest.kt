@@ -94,7 +94,10 @@ class RoomDetailsPresenterTest {
         notificationCleaner: NotificationCleaner = FakeNotificationCleaner(),
         sessionPreferencesStore: SessionPreferencesStore = InMemorySessionPreferencesStore(),
     ): RoomDetailsPresenter {
-        val matrixClient = FakeMatrixClient(notificationSettingsService = notificationSettingsService)
+        val matrixClient = FakeMatrixClient(
+            notificationSettingsService = notificationSettingsService,
+            sessionCoroutineScope = backgroundScope,
+        )
         val roomMemberDetailsPresenterFactory = object : RoomMemberDetailsPresenter.Factory {
             override fun create(roomMemberId: UserId): RoomMemberDetailsPresenter {
                 return RoomMemberDetailsPresenter(
@@ -124,6 +127,22 @@ class RoomDetailsPresenterTest {
             notificationCleaner = notificationCleaner,
             sessionPreferencesStore = sessionPreferencesStore,
         )
+    }
+
+    @Test
+    fun `present - room download toggle overrides the app default`() = runTest {
+        val room = aJoinedRoom()
+        val preferences = InMemorySessionPreferencesStore()
+        preferences.initializeAutomaticMediaDownload(setOf(room.roomId), defaultEnabled = true)
+        val presenter = createRoomDetailsPresenter(room = room, sessionPreferencesStore = preferences)
+
+        presenter.testWithLifecycleOwner(lifecycleOwner = fakeLifecycleOwner) {
+            val enabledState = consumeItemsUntilPredicate { it.automaticMediaDownloadEnabled == true }.last()
+            enabledState.eventSink(RoomDetailsEvent.SetAutomaticMediaDownload(false))
+            val disabledState = consumeItemsUntilPredicate { it.automaticMediaDownloadEnabled == false }.last()
+            disabledState.eventSink(RoomDetailsEvent.SetAutomaticMediaDownload(true))
+            consumeItemsUntilPredicate { it.automaticMediaDownloadEnabled == true }
+        }
     }
 
     @Test

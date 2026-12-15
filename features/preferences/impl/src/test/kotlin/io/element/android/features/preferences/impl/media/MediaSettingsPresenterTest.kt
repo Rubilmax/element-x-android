@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
+import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.test
@@ -31,7 +32,17 @@ class MediaSettingsPresenterTest {
             // After the initial state, we expect the media optimization state to be set
             with(awaitItem()) {
                 assertThat(mediaOptimizationState).isEqualTo(MediaOptimizationState.AllMedia(isEnabled = true))
+                assertThat(automaticMediaDownloadEnabled).isTrue()
             }
+        }
+    }
+
+    @Test
+    fun `present - change automatic media download default`() = runTest {
+        createMediaSettingsPresenter().test {
+            skipItems(1)
+            awaitItem().eventSink(MediaSettingsEvent.SetAutomaticMediaDownload(false))
+            assertThat(awaitItem().automaticMediaDownloadEnabled).isFalse()
         }
     }
 
@@ -104,9 +115,11 @@ class MediaSettingsPresenterTest {
     }
 
     private fun CoroutineScope.createMediaSettingsPresenter(
+        appPreferencesStore: InMemoryAppPreferencesStore = InMemoryAppPreferencesStore(),
         sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ) = MediaSettingsPresenter(
+        appPreferencesStore = appPreferencesStore,
         sessionPreferencesStore = sessionPreferencesStore,
         featureFlagService = featureFlagService,
         sessionCoroutineScope = this,

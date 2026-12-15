@@ -9,6 +9,7 @@ package io.element.android.libraries.preferences.impl.store
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.mockk.every
 import io.mockk.mockk
@@ -28,6 +29,31 @@ import kotlin.time.Instant
 class DefaultSessionPreferencesStoreTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun `room download settings survive reopening and changes to the new room default`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns temporaryFolder.root
+        val sessionId = UserId("@alice:example.org")
+        val storeJob = Job(backgroundScope.coroutineContext.job)
+        val store = DefaultSessionPreferencesStore(context, sessionId, CoroutineScope(backgroundScope.coroutineContext + storeJob))
+        val disabledRoom = RoomId("!disabled:example.org")
+        val enabledRoom = RoomId("!enabled:example.org")
+        val newRoom = RoomId("!new:example.org")
+
+        store.initializeAutomaticMediaDownload(setOf(disabledRoom, enabledRoom), defaultEnabled = true)
+        store.setAutomaticMediaDownloadEnabled(disabledRoom, false)
+        store.initializeAutomaticMediaDownload(setOf(disabledRoom), defaultEnabled = true)
+        storeJob.cancelAndJoin()
+
+        val reopened = DefaultSessionPreferencesStore(context, sessionId, backgroundScope)
+        reopened.initializeAutomaticMediaDownload(setOf(disabledRoom, enabledRoom, newRoom), defaultEnabled = false)
+
+        assertThat(reopened.isAutomaticMediaDownloadEnabled(disabledRoom).first()).isFalse()
+        assertThat(reopened.isAutomaticMediaDownloadEnabled(enabledRoom).first()).isTrue()
+        assertThat(reopened.isAutomaticMediaDownloadEnabled(newRoom).first()).isFalse()
+    }
 
     @Test
     fun `rolling reaction rankings survive reopening and retain expired history`() = runTest {

@@ -20,6 +20,7 @@ import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
@@ -66,6 +67,23 @@ class DefaultSessionPreferencesStore(
             )
         ),
     ) { dataStoreFile }
+
+    override suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean) {
+        store.edit { preferences ->
+            roomIds.forEach { roomId ->
+                val key = automaticMediaDownloadKey(roomId)
+                if (preferences[key] == null) preferences[key] = defaultEnabled
+            }
+        }
+    }
+
+    override fun isAutomaticMediaDownloadEnabled(roomId: RoomId): Flow<Boolean?> =
+        store.data.map { it[automaticMediaDownloadKey(roomId)] }
+
+    override suspend fun setAutomaticMediaDownloadEnabled(roomId: RoomId, enabled: Boolean) =
+        update(automaticMediaDownloadKey(roomId), enabled)
+
+    private fun automaticMediaDownloadKey(roomId: RoomId) = booleanPreferencesKey("automaticMediaDownload:${roomId.value}")
 
     override suspend fun setSharePresence(enabled: Boolean) {
         update(sharePresenceKey, enabled)

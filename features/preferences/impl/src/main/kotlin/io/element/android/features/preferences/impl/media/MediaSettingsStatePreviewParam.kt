@@ -22,13 +22,16 @@ open class MediaSettingsStatePreviewParam : PreviewParameterProvider<MediaSettin
                     videoPreset = VideoCompressionPreset.HIGH,
                 )
             ),
+            aMediaSettingsState(automaticMediaDownloadEnabled = false),
         )
 }
 
 fun aMediaSettingsState(
     mediaOptimizationState: MediaOptimizationState? = MediaOptimizationState.AllMedia(isEnabled = false),
+    automaticMediaDownloadEnabled: Boolean? = true,
     eventSink: (MediaSettingsEvent) -> Unit = {},
 ) = MediaSettingsState(
     mediaOptimizationState = mediaOptimizationState,
+    automaticMediaDownloadEnabled = automaticMediaDownloadEnabled,
     eventSink = eventSink
 )

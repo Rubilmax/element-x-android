@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val developerModeKey = booleanPreferencesKey("developerMode")
+private val automaticMediaDownloadForNewRoomsKey = booleanPreferencesKey("automaticMediaDownloadForNewRooms")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
@@ -58,6 +59,13 @@ class DefaultAppPreferencesStore(
     preferenceDataStoreFactory: PreferenceDataStoreFactory,
 ) : AppPreferencesStore {
     private val store = preferenceDataStoreFactory.create("elementx_preferences")
+
+    override fun isAutomaticMediaDownloadEnabledForNewRooms(): Flow<Boolean> =
+        store.data.map { it[automaticMediaDownloadForNewRoomsKey] ?: true }
+
+    override suspend fun setAutomaticMediaDownloadEnabledForNewRooms(enabled: Boolean) {
+        store.edit { it[automaticMediaDownloadForNewRoomsKey] = enabled }
+    }
 
     override suspend fun setDeveloperModeEnabled(enabled: Boolean) {
         store.edit { prefs ->

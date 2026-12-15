@@ -149,6 +149,9 @@ class RoomDetailsPresenter(
         }.collectAsState(initial = false)
 
         val roomNotificationSettingsState by room.roomNotificationSettingsStateFlow.collectAsState()
+        val automaticMediaDownloadEnabled by remember {
+            sessionPreferencesStore.isAutomaticMediaDownloadEnabled(room.roomId)
+        }.collectAsState(initial = null)
 
         val snackbarDispatcher = LocalSnackbarDispatcher.current
         val snackbarMessage by snackbarDispatcher.collectSnackbarMessageAsState()
@@ -169,6 +172,9 @@ class RoomDetailsPresenter(
                     }
                 }
                 is RoomDetailsEvent.SetFavorite -> scope.setFavorite(event.isFavorite)
+                is RoomDetailsEvent.SetAutomaticMediaDownload -> client.sessionCoroutineScope.launch {
+                    sessionPreferencesStore.setAutomaticMediaDownloadEnabled(room.roomId, event.enabled)
+                }
                 is RoomDetailsEvent.CopyToClipboard -> {
                     clipboardHelper.copyPlainText(event.text) {
                         snackbarDispatcher.post(SnackbarMessage(CommonStrings.common_copied_to_clipboard))
@@ -196,6 +202,7 @@ class RoomDetailsPresenter(
 
         return RoomDetailsState(
             roomId = room.roomId,
+            automaticMediaDownloadEnabled = automaticMediaDownloadEnabled,
             roomName = roomName,
             bridgeNetwork = roomInfo.bridgeNetwork,
             roomAlias = canonicalAlias,
