@@ -409,12 +409,12 @@ class TimelinePresenterTest {
     }
 
     @Test
-    fun `present - jumpToUnread is InWindow at the read marker virtual item index`() = runTest {
+    fun `present - jumpToUnread is InWindow at the read marker virtual item index by default`() = runTest {
         val timelineItems = MutableStateFlow(emptyList<MatrixTimelineItem>())
         val timeline = FakeTimeline(timelineItems = timelineItems)
         val presenter = createTimelinePresenter(
             timeline = timeline,
-            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.JumpToUnread.key to true)),
+            featureFlagService = FakeFeatureFlagService(),
         )
         presenter.test {
             awaitFirstItem()
@@ -430,9 +430,66 @@ class TimelinePresenterTest {
                 )
             )
             consumeItemsUntilPredicate { it.jumpToUnread is JumpToUnreadState.InWindow }.last().also { state ->
-                assertThat(state.jumpToUnread).isEqualTo(JumpToUnreadState.InWindow(index = 3))
+                assertThat(state.jumpToUnread).isEqualTo(JumpToUnreadState.InWindow(3, state.timelineItems[3].identifier()))
                 assertThat(state.displayJumpToUnread).isTrue()
             }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - confirmed reply advances the read marker and later arrivals remain unread`() = runTest {
+        val oldEventId = EventId("\$old")
+        val unreadEventId = EventId("\$unread")
+        val replyEventId = EventId("\$reply")
+        val oldEvent = MatrixTimelineItem.Event(UniqueId("old"), anEventTimelineItem(eventId = oldEventId, content = aMessageContent()))
+        val unreadEvent = MatrixTimelineItem.Event(UniqueId("unread"), anEventTimelineItem(eventId = unreadEventId, content = aMessageContent()))
+        val timelineItems = MutableStateFlow(
+            listOf(oldEvent, MatrixTimelineItem.Virtual(UniqueId("read-marker"), VirtualTimelineItem.ReadMarker), unreadEvent)
+        )
+        val sentReceipts = lambdaRecorder<EventId, ReceiptType, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val timeline = FakeTimeline(
+            timelineItems = timelineItems,
+            fullyReadEventIdFlow = MutableStateFlow(oldEventId),
+            sendReadReceiptLambda = sentReceipts,
+        )
+        val presenter = createTimelinePresenter(
+            timeline = timeline,
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.JumpToUnread.key to true)),
+        )
+        val reply = anEventTimelineItem(
+            eventId = replyEventId,
+            isOwn = true,
+            localSendState = LocalEventSendState.Sending.Event,
+            content = aMessageContent(),
+        )
+        presenter.test {
+            consumeItemsUntilPredicate { (it.jumpToUnread as? JumpToUnreadState.InWindow)?.index == 1 }
+
+            timelineItems.getAndUpdate { it + MatrixTimelineItem.Event(UniqueId("reply"), reply) }
+            consumeItemsUntilPredicate { (it.jumpToUnread as? JumpToUnreadState.InWindow)?.index == 2 }
+            sentReceipts.assertions().isNeverCalled()
+
+            // Confirm the same item, with no change in list size or in the SDK's virtual marker position.
+            timelineItems.getAndUpdate {
+                it.dropLast(1) + MatrixTimelineItem.Event(UniqueId("reply"), reply.copy(localSendState = LocalEventSendState.Sent(replyEventId)))
+            }
+            consumeItemsUntilPredicate { it.jumpToUnread == JumpToUnreadState.Hidden }
+            sentReceipts.assertions().isCalledOnce().with(value(replyEventId), value(ReceiptType.FULLY_READ))
+
+            val incomingEventId = EventId("\$incoming")
+            val incoming = anEventTimelineItem(eventId = incomingEventId, content = aMessageContent())
+            timelineItems.getAndUpdate { it + MatrixTimelineItem.Event(UniqueId("incoming"), incoming) }
+            val unread = consumeItemsUntilPredicate { it.jumpToUnread == JumpToUnreadState.InWindow(1, UniqueId("reply")) }.last()
+            sentReceipts.assertions().isCalledOnce()
+
+            unread.eventSink(TimelineEvent.AdvanceReadMarker(unreadEventId))
+            unread.eventSink(TimelineEvent.AdvanceReadMarker(incomingEventId))
+            consumeItemsUntilPredicate { it.jumpToUnread == JumpToUnreadState.Hidden }
+            sentReceipts.assertions().isCalledExactly(2).withSequence(
+                listOf(value(replyEventId), value(ReceiptType.FULLY_READ)),
+                listOf(value(incomingEventId), value(ReceiptType.FULLY_READ)),
+            )
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -630,7 +687,7 @@ class TimelinePresenterTest {
                 listOf(MatrixTimelineItem.Virtual(UniqueId("read-marker"), VirtualTimelineItem.ReadMarker))
             )
             consumeItemsUntilPredicate { it.jumpToUnread is JumpToUnreadState.InWindow }.last().also { state ->
-                assertThat(state.jumpToUnread).isEqualTo(JumpToUnreadState.InWindow(index = 0))
+                assertThat(state.jumpToUnread).isEqualTo(JumpToUnreadState.InWindow(0, state.timelineItems.single().identifier()))
             }
             cancelAndIgnoreRemainingEvents()
         }
@@ -875,10 +932,12 @@ class TimelinePresenterTest {
     fun `present - jumpToUnread hides eagerly after MarkAllAsRead even before a new RoomInfo arrives`() = runTest {
         val timelineItems = MutableStateFlow(emptyList<MatrixTimelineItem>())
         val fullyReadEventId = EventId("\$older-than-loaded-window")
+        val automaticReceipts = lambdaRecorder<EventId, ReceiptType, Result<Unit>> { _, _ -> Result.success(Unit) }
         val timeline = FakeTimeline(
             fullyReadEventIdFlow = MutableStateFlow(fullyReadEventId),
             timelineItems = timelineItems,
             getLatestEventIdResult = { Result.success(AN_EVENT_ID_2) },
+            sendReadReceiptLambda = automaticReceipts,
         )
         val room = FakeJoinedRoom(
             liveTimeline = timeline,
@@ -907,6 +966,9 @@ class TimelinePresenterTest {
             // RoomInfo is intentionally NOT updated — eager hide must fire on the await alone.
             val afterMark = consumeItemsUntilPredicate { it.jumpToUnread == JumpToUnreadState.Hidden }.last()
             assertThat(afterMark.jumpToUnread).isEqualTo(JumpToUnreadState.Hidden)
+            afterMark.eventSink(TimelineEvent.AdvanceReadMarker(AN_EVENT_ID))
+            runCurrent()
+            automaticReceipts.assertions().isNeverCalled()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -2042,7 +2104,9 @@ class TimelinePresenterTest {
         sendPollResponseAction: SendPollResponseAction = FakeSendPollResponseAction(),
         sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
         timelineItemIndexer: TimelineItemIndexer = TimelineItemIndexer(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(
+            initialState = mapOf(FeatureFlags.JumpToUnread.key to false),
+        ),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead { _, _ -> },
         timelineProtectionPresenter: Presenter<TimelineProtectionState> = { aTimelineProtectionState() },

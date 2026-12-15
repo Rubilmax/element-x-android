@@ -106,8 +106,8 @@ data class TimelineRoomInfo(
 sealed interface JumpToUnreadState {
     data object Hidden : JumpToUnreadState
 
-    /** The read marker is materialised at [index] in the loaded timeline — smooth scroll to it. */
-    data class InWindow(val index: Int) : JumpToUnreadState
+    /** The read boundary is at [index] in the loaded timeline. Unread items have lower indices. */
+    data class InWindow(val index: Int, val itemId: UniqueId) : JumpToUnreadState
 
     /** The read marker event is older than the loaded window — load it via focused-event navigation. */
     data class OutOfWindow(val eventId: EventId) : JumpToUnreadState

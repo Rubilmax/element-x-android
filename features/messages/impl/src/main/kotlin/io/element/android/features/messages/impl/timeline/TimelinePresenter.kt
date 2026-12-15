@@ -35,6 +35,7 @@ import io.element.android.features.messages.impl.timeline.factories.TimelineItem
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactoryConfig
 import io.element.android.features.messages.impl.timeline.model.NewEventState
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemTypingNotificationModel
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
@@ -89,6 +90,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -171,6 +174,8 @@ class TimelinePresenter(
         val roomInfo by room.roomInfoFlow.collectAsState()
         // The fully-read marker is room-wide, so read it from the live timeline whatever the main timeline mode is.
         val roomFullyReadEventId by remember { room.liveTimeline.fullyReadEventIdFlow }.collectAsState(initial = null)
+        var fullyReadThroughEventId by remember { mutableStateOf<EventId?>(null) }
+        val readMarkerWriteMutex = remember { Mutex() }
 
         val prevMostRecentItemId = rememberSaveable { mutableStateOf<UniqueId?>(null) }
 
@@ -178,10 +183,7 @@ class TimelinePresenter(
         val messageShieldDialogData: MutableState<MessageShieldData?> = remember { mutableStateOf(null) }
         var sendFailureDialogState by remember { mutableStateOf<SendFailureDialogState>(SendFailureDialogState.Hidden) }
 
-        // Forces [JumpToUnreadState.Hidden] until the SDK pushes a new fully-read marker. Set after a
-        // [TimelineEvent.MarkAllAsRead] await completes so the FAB hides without waiting for
-        // the SDK to push a refreshed fully-read marker; the after-await ordering means any
-        // fully-read marker update racing the mark-as-read call has already landed and can't undo this.
+        // Hide the button after explicitly marking the room read until the SDK updates the marker.
         val suppressJumpToUnread = remember { mutableStateOf(false) }
 
         val resolveVerifiedUserSendFailureState = resolveVerifiedUserSendFailurePresenter.present()
@@ -195,6 +197,22 @@ class TimelinePresenter(
         val displayJumpToUnread by produceState(false) {
             value = featureFlagService.isFeatureEnabled(FeatureFlags.JumpToUnread)
         }
+        val canAdvanceReadMarker = displayJumpToUnread && isLive && timelineMode == Timeline.Mode.Live
+        fun advanceReadMarker(eventId: EventId) {
+            sessionCoroutineScope.launch {
+                readMarkerWriteMutex.withLock {
+                    if (suppressJumpToUnread.value) return@withLock
+                    val items = timelineItems
+                    val targetIndex = items.indexOfReadPosition(setOf(eventId))
+                    val readIndex = items.indexOfReadPosition(setOfNotNull(fullyReadThroughEventId, roomFullyReadEventId))
+                    if (targetIndex < 0 || (readIndex >= 0 && targetIndex >= readIndex)) return@withLock
+                    room.liveTimeline.sendReadReceipt(eventId, ReceiptType.FULLY_READ)
+                        .onSuccess { fullyReadThroughEventId = eventId }
+                        .onFailure { Timber.tag(tag).w(it, "Failed to advance the room read marker") }
+                }
+            }
+        }
+
         val useNewTimelineEventRenderer by produceState(false) {
             value = featureFlagService.isFeatureEnabled(FeatureFlags.NewTimelineEventRenderer)
         }
@@ -304,13 +322,19 @@ class TimelinePresenter(
                     exitSelectionMode()
                 }
                 TimelineEvent.HideShieldDialog -> messageShieldDialogData.value = null
+                is TimelineEvent.AdvanceReadMarker -> if (canAdvanceReadMarker) advanceReadMarker(event.eventId)
                 TimelineEvent.MarkAllAsRead -> sessionCoroutineScope.launch {
-                    val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
-                        Timber.tag(tag).w(it, "Failed to get latest event id to mark as fully read")
-                        null
-                    } ?: return@launch
-                    markAsFullyRead(room.roomId, latestEventId)
-                    suppressJumpToUnread.value = true
+                    readMarkerWriteMutex.withLock {
+                        val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
+                            Timber.tag(tag).w(it, "Failed to get latest event id to mark as fully read")
+                            null
+                        } ?: return@withLock
+                        val previousReadEventId = roomFullyReadEventId
+                        markAsFullyRead(room.roomId, latestEventId).onSuccess {
+                            fullyReadThroughEventId = latestEventId
+                            suppressJumpToUnread.value = roomFullyReadEventId == previousReadEventId && roomFullyReadEventId != latestEventId
+                        }
+                    }
                 }
                 is TimelineEvent.ShowShieldDialog -> messageShieldDialogData.value = event.messageShieldData
                 is TimelineEvent.ShowSendFailureDialog -> {
@@ -447,6 +471,8 @@ class TimelinePresenter(
             roomFullyReadEventId,
             roomInfo.numUnreadMessages,
             suppressJumpToUnread.value,
+            canAdvanceReadMarker,
+            fullyReadThroughEventId,
         ) {
             if (!displayJumpToUnread || suppressJumpToUnread.value) {
                 jumpToUnread.value = JumpToUnreadState.Hidden
@@ -455,13 +481,21 @@ class TimelinePresenter(
             val items = timelineItems
             val fullyReadEventId = roomFullyReadEventId
             val hasUnreadMessages = roomInfo.numUnreadMessages > 0
-            val markerIndex = withContext(dispatchers.computation) {
-                items.indexOfFirst {
+            val readThroughEventId = fullyReadThroughEventId.takeIf { canAdvanceReadMarker }
+            val (markerIndex, readIndex) = withContext(dispatchers.computation) {
+                val marker = items.indexOfFirst {
                     (it as? TimelineItem.Virtual)?.model is TimelineItemReadMarkerModel
                 }
+                // Resolve both positions against the same list. The event indexer may already have processed the next emission.
+                val acknowledged = readThroughEventId?.let { items.indexOfReadPosition(setOfNotNull(it, fullyReadEventId)) } ?: -1
+                marker to acknowledged
             }
+            // Use the acknowledged position while the SDK is still updating the virtual marker.
             jumpToUnread.value = when {
-                markerIndex >= 0 -> JumpToUnreadState.InWindow(markerIndex)
+                readIndex >= 0 && (markerIndex < 0 || readIndex < markerIndex) -> {
+                    if (readIndex == 0) JumpToUnreadState.Hidden else JumpToUnreadState.InWindow(readIndex, items[readIndex].identifier())
+                }
+                markerIndex >= 0 -> JumpToUnreadState.InWindow(markerIndex, items[markerIndex].identifier())
                 // Out-of-window only when there is genuinely unread *displayable* content
                 // (numUnreadMessages counts "interesting" messages, never state/hidden events) AND
                 // the marker event isn't merely an in-window item we don't render. isKnown is the
@@ -475,6 +509,19 @@ class TimelinePresenter(
                     JumpToUnreadState.OutOfWindow(fullyReadEventId)
                 else -> JumpToUnreadState.Hidden
             }
+        }
+
+        val latestConfirmedSentEventId = remember(canAdvanceReadMarker, timelineItems) {
+            if (!canAdvanceReadMarker) return@remember null
+            timelineItems.asSequence()
+                .filterIsInstance<TimelineItem.Event>()
+                .firstOrNull {
+                    it.isMine && it.eventId != null && it.content !is TimelineItemStateContent &&
+                        (it.localSendState == null || it.localSendState is LocalEventSendState.Sent)
+                }?.eventId
+        }
+        LaunchedEffect(latestConfirmedSentEventId) {
+            latestConfirmedSentEventId?.let(::advanceReadMarker)
         }
 
         // Keyed on [timelineItemsStructureVersion] (not just .size) so we re-resolve the index when a focused
@@ -655,6 +702,17 @@ class TimelinePresenter(
             }
         }
         return null
+    }
+}
+
+private fun List<TimelineItem>.indexOfReadPosition(eventIds: Set<EventId>): Int {
+    if (eventIds.isEmpty()) return -1
+    return indexOfFirst { item ->
+        when (item) {
+            is TimelineItem.Event -> item.eventId in eventIds
+            is TimelineItem.GroupedEvents -> item.events.any { it.eventId in eventIds }
+            is TimelineItem.Virtual -> false
+        }
     }
 }
 
