@@ -205,24 +205,26 @@ fun TimelineItemEventRow(
     onDoubleTapEdit: ((TimelineItem.Event) -> Unit)? = null,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
     allowMediaBubbleClick: Boolean = false,
-    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit = { contentModifier, onContentLayoutChange ->
-        // Only pass down a custom clickable lambda if the content can be clicked separately
-        val onContentClick = onEventClick.takeUnless { event.isWholeContentClickable }
+    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit =
+        { contentModifier, onContentLayoutChange, onDoubleClick ->
+            // Only pass down a custom clickable lambda if the content can be clicked separately
+            val onContentClick = onEventClick.takeUnless { event.isWholeContentClickable }
 
-        TimelineItemEventContentView(
-            eventId = event.eventId,
-            content = event.content,
-            timelineProtectionState = timelineProtectionState,
-            onContentClick = onContentClick,
-            onGalleryItemClick = onGalleryItemClick,
-            onLongClick = onLongClick,
-            onLinkClick = onLinkClick,
-            onLinkLongClick = onLinkLongClick,
-            eventSink = eventSink,
-            modifier = contentModifier,
-            onContentLayoutChange = onContentLayoutChange,
-        )
-    },
+            TimelineItemEventContentView(
+                eventId = event.eventId,
+                content = event.content,
+                timelineProtectionState = timelineProtectionState,
+                onContentClick = onContentClick,
+                onGalleryItemClick = onGalleryItemClick,
+                onDoubleClick = onDoubleClick,
+                onLongClick = onLongClick,
+                onLinkClick = onLinkClick,
+                onLinkLongClick = onLinkLongClick,
+                eventSink = eventSink,
+                modifier = contentModifier,
+                onContentLayoutChange = onContentLayoutChange,
+            )
+        },
 ) {
     val coroutineScope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
@@ -568,7 +570,7 @@ private fun TimelineItemEventRowContent(
     modifier: Modifier = Modifier,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
     selectionIndicatorOffset: Density.() -> IntOffset = NoSelectionOffset,
-    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
+    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit,
 ) {
     // Message bubble
     val bubbleState = BubbleState(
@@ -641,6 +643,7 @@ private fun TimelineItemEventRowContent(
                 timelineMode = timelineMode,
                 timelineProtectionState = timelineProtectionState,
                 onMediaTimestampClick = onMediaTimestampClick,
+                onDoubleClick = onDoubleClick,
                 onMessageLongClick = onLongClick,
                 inReplyToClick = inReplyToClick,
                 eventSink = eventSink,
@@ -822,13 +825,14 @@ private fun MessageEventBubbleContent(
     timelineProtectionState: TimelineProtectionState,
     onMediaTimestampClick: (() -> Unit)?,
     onMessageLongClick: () -> Unit,
+    onDoubleClick: (() -> Unit)?,
     inReplyToClick: () -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     @SuppressLint("ModifierParameter")
     // need to rename this modifier to prevent linter false positives
     @Suppress("ModifierNaming")
     bubbleModifier: Modifier = Modifier,
-    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
+    eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit, (() -> Unit)?) -> Unit,
 ) {
     @Composable
     fun ThreadDecoration(
@@ -862,7 +866,12 @@ private fun MessageEventBubbleContent(
         canShrinkContent: Boolean = false,
         content: @Composable (onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit) -> Unit,
     ) {
-        val movableContent = remember { movableContentOf(content) }
+        val latestContent by rememberUpdatedState(content)
+        val movableContent = remember {
+            movableContentOf<(ContentAvoidingLayoutData) -> Unit> { onContentLayoutChange ->
+                latestContent(onContentLayoutChange)
+            }
+        }
         when (timestampPosition) {
             TimestampPosition.Overlay ->
                 Box(modifier, contentAlignment = Alignment.Center) {
@@ -873,6 +882,7 @@ private fun MessageEventBubbleContent(
                             interactionSource = null,
                             indication = null,
                             onClick = onMediaTimestampClick,
+                            onDoubleClick = onDoubleClick,
                             onLongClick = onMessageLongClick,
                         )
                     } else {
@@ -992,7 +1002,7 @@ private fun MessageEventBubbleContent(
                     traversalIndex = -1f
                 },
                 content = { onContentLayoutChange ->
-                    eventContentView(contentModifier, onContentLayoutChange)
+                    eventContentView(contentModifier, onContentLayoutChange, onDoubleClick)
                 }
             )
         }

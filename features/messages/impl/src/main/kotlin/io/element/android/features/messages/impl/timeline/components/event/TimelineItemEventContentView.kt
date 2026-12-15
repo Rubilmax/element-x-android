@@ -84,6 +84,7 @@ fun TimelineItemEventContentView(
     onLinkLongClick: (Link) -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
 ) {
     val hideMediaContent = remember(eventId, timelineProtectionState.protectionState) {
@@ -168,6 +169,7 @@ fun TimelineItemEventContentView(
                         content = content,
                         hideMediaContent = hideMediaContent,
                         onContentClick = onContentClick,
+                        onDoubleClick = onDoubleClick,
                         onLongClick = onLongClick,
                         onShowContentClick = onShowContentClick,
                         contentValidationState = contentValidationState,
@@ -178,6 +180,7 @@ fun TimelineItemEventContentView(
                         content = content,
                         hideMediaContent = hideMediaContent,
                         onContentClick = onContentClick,
+                        onDoubleClick = onDoubleClick,
                         onLongClick = onLongClick,
                         onShowClick = onShowContentClick,
                         contentValidationState = contentValidationState,
@@ -188,6 +191,7 @@ fun TimelineItemEventContentView(
                         content = content,
                         hideMediaContent = hideMediaContent,
                         onContentClick = onContentClick,
+                        onDoubleClick = onDoubleClick,
                         onLongClick = onLongClick,
                         onShowContentClick = onShowContentClick,
                         contentValidationState = contentValidationState,
@@ -196,13 +200,15 @@ fun TimelineItemEventContentView(
                 is TimelineItemGalleryContent -> TimelineItemGalleryView(
                     eventId = eventId,
                     content = content,
-                    onGalleryItemClick = { index -> onGalleryItemClick(index) },
+                    onGalleryItemClick = onGalleryItemClick,
+                    onDoubleClick = onDoubleClick,
                     onLongClick = onLongClick,
                 )
                 is TimelineItemAttachmentsContent -> TimelineItemAttachmentsListView(
                     eventId = eventId,
                     content = content,
-                    onGalleryItemClick = { index -> onGalleryItemClick(index) },
+                    onGalleryItemClick = onGalleryItemClick,
+                    onDoubleClick = onDoubleClick,
                 )
                 is TimelineItemFileContent -> {
                     TimelineItemFileView(

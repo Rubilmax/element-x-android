@@ -60,6 +60,7 @@ fun TimelineItemImageView(
     onShowContentClick: () -> Unit,
     contentValidationState: ContentValidationState,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val a11yLabel = stringResource(CommonStrings.common_image)
     val description = content.caption?.let { "$a11yLabel: $it" } ?: a11yLabel
@@ -98,6 +99,7 @@ fun TimelineItemImageView(
                                             interactionSource = null,
                                             indication = ripple(focusRingShape = containerShape),
                                             onClick = onContentClick,
+                                            onDoubleClick = onDoubleClick,
                                             onLongClick = onLongClick,
                                         )
                                         .onKeyboardContextMenuAction(onLongClick)

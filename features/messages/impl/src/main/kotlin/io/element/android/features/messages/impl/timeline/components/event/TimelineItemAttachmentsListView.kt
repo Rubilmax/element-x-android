@@ -9,7 +9,7 @@ package io.element.android.features.messages.impl.timeline.components.event
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +64,7 @@ fun TimelineItemAttachmentsListView(
     content: TimelineItemAttachmentsContent,
     onGalleryItemClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val contentValidationState = rememberEventContentValidationState(
         eventId = eventId,
@@ -127,6 +128,7 @@ fun TimelineItemAttachmentsListView(
                         AttachmentListItem(
                             attachment = attachment,
                             onClick = { onGalleryItemClick(index) },
+                            onDoubleClick = onDoubleClick,
                         )
                     }
                     ContentValidationValue.Unknown -> {
@@ -172,6 +174,7 @@ private fun validationStateForAttachment(
 private fun AttachmentListItem(
     attachment: AttachmentItem,
     onClick: () -> Unit,
+    onDoubleClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val iconSize = 36.dp
@@ -179,7 +182,7 @@ private fun AttachmentListItem(
     val spacing = 8.dp
     Row(
         modifier = modifier
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onDoubleClick = onDoubleClick)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
