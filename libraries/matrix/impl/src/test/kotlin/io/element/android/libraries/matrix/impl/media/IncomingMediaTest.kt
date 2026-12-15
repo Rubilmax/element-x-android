@@ -14,6 +14,36 @@ import java.io.File
 
 class IncomingMediaTest {
     @Test
+    fun `ignores non attachment events edits and sources outside Matrix storage`() {
+        val ignoredMessages = listOf(
+            """[]""",
+            """{"msgtype":"m.text","body":"hello"}""",
+            """{"msgtype":"m.image","url":"https://example.org/photo.jpg"}""",
+            """{"msgtype":"m.image","url":42}""",
+            """{"msgtype":"m.image","url":"mxc://example.org/photo","m.relates_to":{"rel_type":"m.replace"}}""",
+        )
+        ignoredMessages.forEach {
+            assertThat(IncomingMedia.fromMessage("\$event", it)).isNull()
+        }
+    }
+
+    @Test
+    fun `audio with a generic MIME type and no name uses safe defaults`() {
+        val audio = checkNotNull(
+            IncomingMedia.fromMessage(
+                "\$audio",
+                """{"msgtype":"m.audio","url":"mxc://example.org/audio","info":{"mimetype":" APPLICATION/OCTET-STREAM "}}""",
+            )
+        )
+        assertThat(audio.mimeType).isEqualTo("audio/mp3")
+        assertThat(audio.filename).isEqualTo("attachment")
+        assertThat(audio.isGalleryMedia).isFalse()
+        val destination = audio.relativeFile("..", RoomId("!room:example.org"))
+        assertThat(destination.parent).isEqualTo("Element X/!room_example.org")
+        assertThat(destination.name).startsWith("attachment-")
+    }
+
+    @Test
     fun `encrypted media keeps its Matrix file descriptor and uses the filename over the caption`() {
         val media = checkNotNull(
             IncomingMedia.fromMessage(

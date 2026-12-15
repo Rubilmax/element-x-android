@@ -7,10 +7,12 @@
 
 package io.element.android.libraries.matrix.impl.media
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.database.MatrixCursor
+import android.os.Environment
 import android.provider.MediaStore
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -26,12 +28,45 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 
 class AutomaticMediaStorageTest : RobolectricTest() {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+    @Config(sdk = [28])
+    @Test
+    fun `legacy storage exports photos once permission is granted`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+        val storage = AutomaticMediaStorage(context)
+        val roomId = RoomId("!legacy:example.org")
+        val media = IncomingMedia("\$legacy", MediaSource("mxc://example.org/photo"), "image/jpeg", "photo")
+        val relativeFile = media.relativeFile("Legacy", roomId)
+
+        shadowOf(context).denyPermissions(permission)
+        storage.save(media, "Legacy", roomId) {
+            FakeMediaFile(temporaryFolder.newFile().apply { writeText("private photo") }.path)
+        }
+        assertThat(File(context.filesDir, relativeFile.path).readText()).isEqualTo("private photo")
+
+        shadowOf(context).grantPermissions(permission)
+        storage.save(media, "Legacy", roomId) {
+            FakeMediaFile(temporaryFolder.newFile().apply { writeText("shared photo") }.path)
+        }
+        @Suppress("DEPRECATION")
+        val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+        val sharedDirectory = File(dcim, checkNotNull(relativeFile.parent))
+        val saved = sharedDirectory.listFiles().orEmpty().single()
+        assertThat(saved.extension).isAnyOf("jpg", "jpeg")
+        assertThat(saved.readText()).isEqualTo("shared photo")
+        storage.save(media, "Legacy", roomId) { error("Already saved") }
+    }
 
     @Test
     fun `publishes decrypted bytes once in the room gallery folder`() = runTest {
