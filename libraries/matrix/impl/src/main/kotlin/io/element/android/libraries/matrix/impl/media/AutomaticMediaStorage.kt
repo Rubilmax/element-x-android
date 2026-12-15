@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
  */
 
 package io.element.android.libraries.matrix.impl.media
@@ -82,6 +83,7 @@ internal class AutomaticMediaStorage(private val context: Context) {
         // Android 10 accepts both images and videos under DCIM.
         val relativePath = "${Environment.DIRECTORY_DCIM}/${relativeFile.parent}/"
         val fileName = galleryFileName(relativeFile, mimeType)
+
         // The name contains the room and event hash, so a room rename keeps the same download identity.
         fun alreadyPublished() = resolver.query(
             collection,
