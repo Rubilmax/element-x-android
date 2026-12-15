@@ -25,6 +25,7 @@ import kotlinx.collections.immutable.toImmutableList
 
 data class RoomDetailsState(
     val roomId: RoomId,
+    val automaticMediaDownloadEnabled: Boolean?,
     val roomName: String,
     val roomAlias: RoomAlias?,
     val roomAvatarUrl: String?,

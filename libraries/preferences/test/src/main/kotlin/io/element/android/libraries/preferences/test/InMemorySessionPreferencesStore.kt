@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.test
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,7 @@ class InMemorySessionPreferencesStore(
     doesCompressMedia: Boolean = true,
     videoCompressionPreset: VideoCompressionPreset = VideoCompressionPreset.STANDARD,
 ) : SessionPreferencesStore {
+    private val automaticMediaDownload = MutableStateFlow<Map<RoomId, Boolean>>(emptyMap())
     private val isSharePresenceEnabled = MutableStateFlow(isSharePresenceEnabled)
     private val isSendPublicReadReceiptsEnabled = MutableStateFlow(isSendPublicReadReceiptsEnabled)
     private val isRenderReadReceiptsEnabled = MutableStateFlow(isRenderReadReceiptsEnabled)
@@ -36,6 +38,17 @@ class InMemorySessionPreferencesStore(
     private val reactionCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     var clearCallCount = 0
         private set
+
+    override suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean) {
+        automaticMediaDownload.update { settings -> roomIds.associateWith { defaultEnabled } + settings }
+    }
+
+    override fun isAutomaticMediaDownloadEnabled(roomId: RoomId): Flow<Boolean?> =
+        automaticMediaDownload.map { it[roomId] }
+
+    override suspend fun setAutomaticMediaDownloadEnabled(roomId: RoomId, enabled: Boolean) {
+        automaticMediaDownload.update { it + (roomId to enabled) }
+    }
 
     override suspend fun setSharePresence(enabled: Boolean) {
         isSharePresenceEnabled.tryEmit(enabled)
@@ -110,6 +123,7 @@ class InMemorySessionPreferencesStore(
 
     override suspend fun clear() {
         clearCallCount++
+        automaticMediaDownload.value = emptyMap()
         isSendPublicReadReceiptsEnabled.tryEmit(true)
         reactionCounts.value = emptyMap()
     }

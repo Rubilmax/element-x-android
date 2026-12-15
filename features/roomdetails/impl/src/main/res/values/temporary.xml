@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_room_details_automatic_media_download_description">Saves decrypted photos and videos to this room’s shared folder under DCIM/Element X. Apps like Google Photos or Immich can back them up.</string>
+</resources>

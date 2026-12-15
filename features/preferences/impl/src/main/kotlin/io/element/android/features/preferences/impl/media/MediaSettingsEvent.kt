@@ -11,6 +11,7 @@ package io.element.android.features.preferences.impl.media
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 
 sealed interface MediaSettingsEvent {
+    data class SetAutomaticMediaDownload(val enabled: Boolean) : MediaSettingsEvent
     data class SetCompressMedia(val compress: Boolean) : MediaSettingsEvent
     data class SetVideoUploadQuality(val videoPreset: VideoCompressionPreset) : MediaSettingsEvent
 }

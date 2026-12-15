@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.api.store
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,6 +18,14 @@ import kotlinx.coroutines.flow.Flow
  * The default each preference falls back to when it has never been set is given on the getter.
  */
 interface SessionPreferencesStore {
+    /** Snapshots the default for rooms which do not yet have a stored setting. */
+    suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean)
+
+    /** Returns null until the room's setting is initialized. */
+    fun isAutomaticMediaDownloadEnabled(roomId: RoomId): Flow<Boolean?>
+
+    suspend fun setAutomaticMediaDownloadEnabled(roomId: RoomId, enabled: Boolean)
+
     /**
      * @param enabled true to let the homeserver share this user's presence with others.
      */

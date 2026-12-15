@@ -20,6 +20,11 @@ import kotlinx.coroutines.flow.Flow
  * The default each preference falls back to when it has never been set is given on the getter.
  */
 interface AppPreferencesStore {
+    /** Default automatic media download setting for newly joined rooms. Enabled by default. */
+    fun isAutomaticMediaDownloadEnabledForNewRooms(): Flow<Boolean>
+
+    suspend fun setAutomaticMediaDownloadEnabledForNewRooms(enabled: Boolean)
+
     /**
      * @param enabled true to expose the developer options in the settings.
      */

@@ -90,6 +90,7 @@ import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.ui.media.AutomaticMediaDownloadPreference
 import io.element.android.libraries.matrix.ui.model.avatarBadge
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toText
@@ -247,6 +248,13 @@ fun RoomDetailsView(
                 MediaGalleryItem(
                     onClick = openMediaGallery
                 )
+                state.automaticMediaDownloadEnabled?.let { enabled ->
+                    AutomaticMediaDownloadPreference(
+                        enabled = enabled,
+                        description = stringResource(R.string.screen_room_details_automatic_media_download_description),
+                        onEnabledChanged = { state.eventSink(RoomDetailsEvent.SetAutomaticMediaDownload(it)) },
+                    )
+                }
                 PinnedMessagesItem(
                     pinnedMessagesCount = state.pinnedMessagesCount,
                     onPinnedMessagesClick = onPinnedMessagesClick

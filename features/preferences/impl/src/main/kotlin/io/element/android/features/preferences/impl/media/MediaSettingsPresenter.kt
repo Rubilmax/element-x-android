@@ -16,6 +16,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 
 @Inject
 class MediaSettingsPresenter(
+    private val appPreferencesStore: AppPreferencesStore,
     private val sessionPreferencesStore: SessionPreferencesStore,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
@@ -30,6 +32,9 @@ class MediaSettingsPresenter(
 ) : Presenter<MediaSettingsState> {
     @Composable
     override fun present(): MediaSettingsState {
+        val automaticMediaDownloadEnabled by produceState<Boolean?>(null) {
+            appPreferencesStore.isAutomaticMediaDownloadEnabledForNewRooms().collect { value = it }
+        }
         val mediaOptimizationState by produceState<MediaOptimizationState?>(null) {
             val hasSplitMediaQualityOptionsFlow = featureFlagService.isFeatureEnabledFlow(FeatureFlags.SelectableMediaQuality)
             combine(
@@ -50,6 +55,9 @@ class MediaSettingsPresenter(
 
         fun handleEvent(event: MediaSettingsEvent) {
             when (event) {
+                is MediaSettingsEvent.SetAutomaticMediaDownload -> sessionCoroutineScope.launch {
+                    appPreferencesStore.setAutomaticMediaDownloadEnabledForNewRooms(event.enabled)
+                }
                 is MediaSettingsEvent.SetCompressMedia -> sessionCoroutineScope.launch {
                     sessionPreferencesStore.setOptimizeImages(event.compress)
                 }
@@ -61,6 +69,7 @@ class MediaSettingsPresenter(
 
         return MediaSettingsState(
             mediaOptimizationState = mediaOptimizationState,
+            automaticMediaDownloadEnabled = automaticMediaDownloadEnabled,
             eventSink = ::handleEvent,
         )
     }
