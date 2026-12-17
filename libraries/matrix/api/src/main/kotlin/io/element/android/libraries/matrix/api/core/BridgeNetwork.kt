@@ -26,7 +26,7 @@ val UserId.bridgeNetwork: BridgeNetwork?
         val localpart = extractedDisplayName.removePrefix("_")
         val service = localpart.substringBefore('_', missingDelimiterValue = localpart.removeSuffix("bot"))
         val remoteId = localpart.substringAfter('_', missingDelimiterValue = "")
-        val isBot = localpart == "${service}bot" || remoteId == "bot"
+        val isBot = localpart.isBridgeBotLocalpart()
         val isNumeric = remoteId.isNotEmpty() && remoteId.all { it in '0'..'9' }
         return when (service) {
             "instagram" -> BridgeNetwork.Instagram.takeIf { isBot || isNumeric }
@@ -42,6 +42,17 @@ val UserId.bridgeNetwork: BridgeNetwork?
     }
 
 private val WHATSAPP_LID = Regex("lid-[0-9]+")
+
+private fun String.isBridgeBotLocalpart() = if ('_' in this) substringAfter('_') == "bot" else endsWith("bot")
+
+/** Identifies bridge-owned portals when bridge state is unavailable. */
+val RoomInfo.bridgeBotCreatorNetwork: BridgeNetwork?
+    get() = creators.asSequence()
+        .filter { it.extractedDisplayName.removePrefix("_").isBridgeBotLocalpart() }
+        .mapNotNull { it.bridgeNetwork }
+        .distinct()
+        .toList()
+        .singleOrNull()
 
 val RoomInfo.bridgeNetwork: BridgeNetwork?
     get() = heroes.singleOrNull()?.takeIf { isDm }?.userId?.bridgeNetwork

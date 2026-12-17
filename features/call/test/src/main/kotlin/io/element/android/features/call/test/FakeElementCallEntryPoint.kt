@@ -12,6 +12,7 @@ import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeElementCallEntryPoint(
@@ -30,6 +31,8 @@ class FakeElementCallEntryPoint(
     override fun startCall(callData: CallData) {
         startCallResult(callData)
     }
+
+    override fun startCallFromRoom(callData: CallData, room: BaseRoom?) = startCall(callData)
 
     override suspend fun handleIncomingCall(
         callData: CallData,

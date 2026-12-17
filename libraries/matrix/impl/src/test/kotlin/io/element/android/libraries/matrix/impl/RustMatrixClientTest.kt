@@ -16,9 +16,11 @@ import io.element.android.libraries.core.data.bytes
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomHero
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomInfo
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomMember
+import io.element.android.libraries.matrix.impl.fixtures.factories.aRustSession
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiHomeserverCapabilities
@@ -36,6 +38,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_NAME
+import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.scanner.FakeContentScanner
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
@@ -56,6 +59,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -75,6 +80,52 @@ private const val AN_ACCOUNT_DATA_CONTENT = """{"key":"value"}"""
 class RustMatrixClientTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun `bridge metadata uses the homeserver session and filters profile identifiers`() = runTest {
+        MockWebServer().use { server ->
+            val session = aRustSession()
+            val client = createRustMatrixClient(client = FakeFfiClient(homeserver = server.url("/matrix/").toString(), session = session))
+            server.enqueue(MockResponse().setBody(
+                """
+                [{"type":"m.bridge","sender":"${A_USER_ID.value}","state_key":"","content":{
+                  "protocol":{"id":"discord"},"channel":{"id":"123"}
+                }}]
+                """.trimIndent(),
+            ))
+            server.enqueue(MockResponse().setBody("""{"com.beeper.bridge.identifiers":["tel:+12025550123",42,{},null]}"""))
+
+            assertThat(client.getRoomBridges(aRoomInfo(roomCreators = emptyList()))).isNull()
+            assertThat(client.getRoomBridges(aRoomInfo(id = A_ROOM_ID, roomCreators = listOf(A_USER_ID))))
+                .containsExactly(BridgeRoomInfo("discord", "123", null, null))
+            assertThat(client.getBridgeUserIdentifiers(A_USER_ID_2)).containsExactly("tel:+12025550123")
+
+            val stateRequest = server.takeRequest()
+            val profileRequest = server.takeRequest()
+            assertThat(stateRequest.requestUrl?.pathSegments).containsExactly("matrix", "_matrix", "client", "v3", "rooms", A_ROOM_ID.value, "state").inOrder()
+            assertThat(profileRequest.requestUrl?.pathSegments).containsExactly("matrix", "_matrix", "client", "v3", "profile", A_USER_ID_2.value).inOrder()
+            assertThat(stateRequest.getHeader("Authorization")).isEqualTo("Bearer ${session.accessToken}")
+            assertThat(profileRequest.getHeader("Authorization")).isEqualTo("Bearer ${session.accessToken}")
+            client.destroy()
+        }
+    }
+
+    @Test
+    fun `bridge metadata does not follow redirects and ignores malformed data`() = runTest {
+        MockWebServer().use { server ->
+            val client = createRustMatrixClient(client = FakeFfiClient(homeserver = server.url("/").toString()))
+            server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.url("/redirect")))
+            server.enqueue(MockResponse().setBody("""{"com.beeper.bridge.identifiers":"tel:+12025550123"}"""))
+            server.enqueue(MockResponse().setBody("invalid JSON"))
+
+            val roomInfo = aRoomInfo(roomCreators = listOf(A_USER_ID))
+            assertThat(client.getRoomBridges(roomInfo)).isNull()
+            assertThat(server.requestCount).isEqualTo(1)
+            assertThat(client.getBridgeUserIdentifiers(A_USER_ID_2)).isEmpty()
+            assertThat(client.getRoomBridges(roomInfo)).isNull()
+            client.destroy()
+        }
+    }
 
     @Test
     fun `ensure that sessionId and deviceId can be retrieved from the client`() = runTest {

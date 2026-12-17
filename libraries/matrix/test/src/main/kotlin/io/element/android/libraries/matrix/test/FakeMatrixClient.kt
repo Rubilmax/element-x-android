@@ -30,6 +30,7 @@ import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.NotJoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomInfo
@@ -225,6 +226,13 @@ class FakeMatrixClient(
     override suspend fun getProfile(userId: UserId): Result<MatrixUser> {
         return getProfileResults[userId] ?: Result.failure(IllegalStateException("No profile found for $userId"))
     }
+
+    var roomBridgesResult: suspend () -> List<BridgeRoomInfo>? = { emptyList() }
+    var bridgeUserIdentifiers: List<String> = emptyList()
+
+    override suspend fun getRoomBridges(roomInfo: RoomInfo) = roomBridgesResult()
+
+    override suspend fun getBridgeUserIdentifiers(userId: UserId) = bridgeUserIdentifiers
 
     override suspend fun searchUsers(searchTerm: String, limit: Long): Result<MatrixSearchUserResults> {
         return searchUserResults[searchTerm] ?: Result.failure(IllegalStateException("No response defined for $searchTerm"))

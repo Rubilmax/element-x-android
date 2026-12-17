@@ -61,9 +61,12 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.serialization.json)
+    implementation(platform(libs.network.okhttp.bom))
+    implementation(libs.network.okhttp)
     implementation(libs.androidx.lifecycle.process)
 
     testCommonDependencies(libs)
+    testImplementation(libs.network.mockwebserver)
     testImplementation(projects.features.enterprise.test)
     testImplementation(projects.features.networkmonitor.test)
     testImplementation(projects.libraries.featureflag.test)

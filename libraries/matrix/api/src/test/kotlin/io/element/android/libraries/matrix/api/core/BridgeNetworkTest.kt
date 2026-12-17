@@ -8,6 +8,8 @@
 package io.element.android.libraries.matrix.api.core
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
+import io.element.android.libraries.matrix.api.room.resolveNetwork
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import org.junit.Test
@@ -57,5 +59,24 @@ class BridgeNetworkTest {
         val messengerPortal = aRoomInfo(roomCreators = listOf(UserId("@metabot:example.org")))
         assertThat(messengerPortal.bridgeNetwork).isEqualTo(BridgeNetwork.Messenger)
         assertThat(aRoomInfo().bridgeNetwork).isNull()
+    }
+
+    @Test
+    fun `bridge protocol aliases identify the remote app`() {
+        val supportedProtocols = mapOf(
+            "INSTAGRAMGO" to BridgeNetwork.Instagram,
+            "whatsapp" to BridgeNetwork.WhatsApp,
+            "signal" to BridgeNetwork.Signal,
+            "telegram" to BridgeNetwork.Telegram,
+            "slackgo" to BridgeNetwork.Slack,
+        )
+        for ((protocol, network) in supportedProtocols) {
+            assertThat(BridgeRoomInfo(protocol, null, null, null).resolveNetwork(BridgeNetwork.Discord)).isEqualTo(network)
+        }
+        val meta = BridgeRoomInfo("metago", null, null, null)
+        assertThat(meta.resolveNetwork(BridgeNetwork.Instagram)).isEqualTo(BridgeNetwork.Instagram)
+        assertThat(meta.resolveNetwork(BridgeNetwork.Messenger)).isEqualTo(BridgeNetwork.Messenger)
+        assertThat(meta.resolveNetwork(BridgeNetwork.Discord)).isNull()
+        assertThat(meta.copy(protocolId = "unknown").resolveNetwork(BridgeNetwork.Messenger)).isNull()
     }
 }

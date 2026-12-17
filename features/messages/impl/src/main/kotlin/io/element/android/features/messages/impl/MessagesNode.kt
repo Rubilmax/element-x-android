@@ -138,7 +138,7 @@ class MessagesNode(
         fun navigateToCreatePoll()
         fun navigateToEditPoll(eventId: EventId)
         fun navigateToCurrentLiveLocation()
-        fun navigateToRoomCall(roomId: RoomId, isAudioCall: Boolean)
+        fun navigateToRoomCall(roomId: RoomId, isAudioCall: Boolean, isJoining: Boolean)
         fun navigateToThread(threadRootId: ThreadId, focusedEventId: EventId?)
         fun navigateToRoomDetails()
         fun navigateToPinnedMessagesList()
@@ -328,7 +328,10 @@ class MessagesNode(
                 onSendLocationClick = callback::navigateToSendLocation,
                 onCreatePollClick = callback::navigateToCreatePoll,
                 onJoinCallClick = { isAudioCall ->
-                    callback.navigateToRoomCall(room.roomId, isAudioCall)
+                    callback.navigateToRoomCall(room.roomId, isAudioCall, isJoining = true)
+                },
+                onStartCallClick = { isAudioCall ->
+                    callback.navigateToRoomCall(room.roomId, isAudioCall, isJoining = false)
                 },
                 onViewAllPinnedMessagesClick = callback::navigateToPinnedMessagesList,
                 modifier = modifier,

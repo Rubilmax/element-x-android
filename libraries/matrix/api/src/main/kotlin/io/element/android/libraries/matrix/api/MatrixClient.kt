@@ -30,6 +30,7 @@ import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.NotJoinedRoom
@@ -230,6 +231,12 @@ interface MatrixClient {
      * @param userId the user whose profile is requested.
      */
     suspend fun getProfile(userId: UserId): Result<MatrixUser>
+
+    /** The remote conversations advertised by this room's state, or null if the state could not be verified. */
+    suspend fun getRoomBridges(roomInfo: RoomInfo): List<BridgeRoomInfo>?
+
+    /** Remote contact identifiers published on a bridge user's profile. */
+    suspend fun getBridgeUserIdentifiers(userId: UserId): List<String>
 
     /**
      * Searches the homeserver's user directory.

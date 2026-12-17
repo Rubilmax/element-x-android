@@ -353,14 +353,18 @@ class MessagesFlowNode(
                         }
                     }
 
-                    override fun navigateToRoomCall(roomId: RoomId, isAudioCall: Boolean) {
+                    override fun navigateToRoomCall(roomId: RoomId, isAudioCall: Boolean, isJoining: Boolean) {
                         val callData = CallData(
                             sessionId = sessionId,
                             roomId = roomId,
                             isAudioCall = isAudioCall,
                         )
                         analyticsService.captureInteraction(Interaction.Name.MobileRoomCallButton)
-                        elementCallEntryPoint.startCall(callData)
+                        if (isJoining) {
+                            elementCallEntryPoint.startCall(callData)
+                        } else {
+                            elementCallEntryPoint.startCallFromRoom(callData, room)
+                        }
                     }
 
                     override fun navigateToPinnedMessagesList() {

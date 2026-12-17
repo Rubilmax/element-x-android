@@ -10,6 +10,7 @@ package io.element.android.features.call.api
 
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.BaseRoom
 
 /**
  * Entry point for the call feature.
@@ -20,6 +21,9 @@ interface ElementCallEntryPoint {
      * @param callData The data of call to start.
      */
     fun startCall(callData: CallData)
+
+    /** Start a call from a room or profile button, with a handoff for bridged rooms. */
+    fun startCallFromRoom(callData: CallData, room: BaseRoom? = null)
 
     /**
      * Handle an incoming call.

@@ -34,8 +34,11 @@ import io.element.android.libraries.core.bool.orFalse
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.core.bridgeBotCreatorNetwork
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.powerlevels.canCall
 import io.element.android.libraries.matrix.api.room.powerlevels.use
+import io.element.android.libraries.matrix.api.room.resolveNetwork
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,16 +72,22 @@ class UserProfilePresenter(
             value = sessionEnterpriseService.isElementCallAvailable()
         }
         return produceState(initialValue = false, isElementCallAvailable, roomId) {
-            value = when {
-                isElementCallAvailable.not() -> false
-                client.isMe(userId) -> false
-                else ->
-                    roomId
-                        ?.let { client.getRoom(it) }
-                        ?.use { room ->
-                            room.roomPermissions().use(false) { perms -> perms.canCall() }
+            value = if (client.isMe(userId)) {
+                false
+            } else {
+                roomId
+                    ?.let { client.getRoom(it) }
+                    ?.use { room ->
+                        val info = room.info()
+                        val canUseElementCall = isElementCallAvailable && room.roomPermissions().use(false) { perms -> perms.canCall() }
+                        when {
+                            canUseElementCall -> true
+                            info.hasRoomCall -> false
+                            info.bridgeBotCreatorNetwork != null -> true
+                            else -> info.bridgeNetwork?.let { client.getRoomBridges(info)?.singleOrNull()?.resolveNetwork(it) } != null
                         }
-                        .orFalse()
+                    }
+                    .orFalse()
             }
         }
     }

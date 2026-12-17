@@ -40,6 +40,7 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.NotJoinedRoom
@@ -74,6 +75,7 @@ import io.element.android.libraries.matrix.impl.room.NotJoinedRustRoom
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
 import io.element.android.libraries.matrix.impl.room.RoomInfoMapper
 import io.element.android.libraries.matrix.impl.room.RoomSyncSubscriber
+import io.element.android.libraries.matrix.impl.room.RustBridgeInfoFetcher
 import io.element.android.libraries.matrix.impl.room.RustRoomFactory
 import io.element.android.libraries.matrix.impl.room.TimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.room.history.map
@@ -198,6 +200,7 @@ class RustMatrixClient(
     override val homeserverUrl: String = innerClient.homeserver()
     override val sessionCoroutineScope = appCoroutineScope.childScope(dispatchers.main, "Session-$sessionId")
     private val sessionDispatcher = dispatchers.io.limitedParallelism(64)
+    private val bridgeInfoFetcher = RustBridgeInfoFetcher(innerClient, sessionDispatcher)
 
     private val innerRoomListService = innerSyncService.roomListService()
 
@@ -557,6 +560,10 @@ class RustMatrixClient(
             innerClient.getProfile(userId.value).map()
         }
     }
+
+    override suspend fun getRoomBridges(roomInfo: RoomInfo): List<BridgeRoomInfo>? = bridgeInfoFetcher.getRoomBridges(roomInfo)
+
+    override suspend fun getBridgeUserIdentifiers(userId: UserId): List<String> = bridgeInfoFetcher.getBridgeUserIdentifiers(userId)
 
     override suspend fun getUserProfile(): Result<MatrixUser> = getProfile(sessionId)
         .onSuccess { matrixUser ->
