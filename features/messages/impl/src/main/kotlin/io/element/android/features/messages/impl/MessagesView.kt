@@ -173,6 +173,7 @@ fun MessagesView(
     knockRequestsBannerView: @Composable () -> Unit,
     composerEmojiPicker: @Composable (height: Dp) -> Unit,
     modifier: Modifier = Modifier,
+    onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
     forceJumpToBottomVisibility: Boolean = false,
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
@@ -338,6 +339,7 @@ fun MessagesView(
                                         displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
+                                        onStartCallClick = onStartCallClick,
                                         onThreadsListClick = onThreadsListClick
                                     )
                                 }
@@ -563,6 +565,7 @@ internal fun RowScope.MessagesMenuActions(
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
+    onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
 ) {
     if (displayThreads) {
         Icon(
@@ -575,6 +578,7 @@ internal fun RowScope.MessagesMenuActions(
     CallMenuItem(
         roomCallState = roomCallState,
         onJoinCallClick = onJoinCallClick,
+        onStartCallClick = onStartCallClick,
     )
     Spacer(Modifier.width(8.dp))
 }

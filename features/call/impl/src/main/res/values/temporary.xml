@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_open_bridged_conversation">Couldn’t open this conversation in the other app.</string>
+</resources>

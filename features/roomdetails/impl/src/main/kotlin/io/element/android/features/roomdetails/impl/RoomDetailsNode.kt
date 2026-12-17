@@ -24,6 +24,7 @@ import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.features.leaveroom.api.LeaveRoomRenderer
+import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.androidutils.system.startSharePlainTextIntent
 import io.element.android.libraries.architecture.appyx.launchMolecule
 import io.element.android.libraries.architecture.callback
@@ -63,7 +64,7 @@ class RoomDetailsNode(
         fun navigateToKnockRequestsList()
         fun navigateToSecurityAndPrivacy()
         fun navigateToRoomMemberDetails(userId: UserId)
-        fun navigateToRoomCall(callIntent: CallIntent)
+        fun navigateToRoomCall(callIntent: CallIntent, isJoining: Boolean)
         fun navigateToReportRoom()
         fun navigateToSelectNewOwnersWhenLeaving()
     }
@@ -104,6 +105,7 @@ class RoomDetailsNode(
     override fun View(modifier: Modifier) {
         val context = LocalContext.current
         val state by stateFlow.collectAsState()
+        val isJoiningCall = state.roomCallState is RoomCallState.OnGoing
 
         fun onShareRoom() {
             lifecycleScope.onShareRoom(context)
@@ -133,7 +135,9 @@ class RoomDetailsNode(
             openPollHistory = callback::navigateToPollHistory,
             openMediaGallery = callback::navigateToMediaGallery,
             openAdminSettings = callback::navigateToAdminSettings,
-            onJoinCallClick = callback::navigateToRoomCall,
+            onJoinCallClick = { callIntent ->
+                callback.navigateToRoomCall(callIntent, isJoining = isJoiningCall)
+            },
             onPinnedMessagesClick = callback::navigateToPinnedMessagesList,
             onKnockRequestsClick = callback::navigateToKnockRequestsList,
             onSecurityAndPrivacyClick = callback::navigateToSecurityAndPrivacy,

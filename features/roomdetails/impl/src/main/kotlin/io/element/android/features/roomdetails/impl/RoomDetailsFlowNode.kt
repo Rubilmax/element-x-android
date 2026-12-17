@@ -228,14 +228,18 @@ class RoomDetailsFlowNode(
                         backstack.push(NavTarget.RoomMemberDetails(userId))
                     }
 
-                    override fun navigateToRoomCall(callIntent: CallIntent) {
+                    override fun navigateToRoomCall(callIntent: CallIntent, isJoining: Boolean) {
                         val callData = CallData(
                             sessionId = room.sessionId,
                             roomId = room.roomId,
                             isAudioCall = callIntent == CallIntent.AUDIO
                         )
                         analyticsService.captureInteraction(Interaction.Name.MobileRoomCallButton)
-                        elementCallEntryPoint.startCall(callData)
+                        if (isJoining) {
+                            elementCallEntryPoint.startCall(callData)
+                        } else {
+                            elementCallEntryPoint.startCallFromRoom(callData, room)
+                        }
                     }
 
                     override fun navigateToReportRoom() {
@@ -308,7 +312,7 @@ class RoomDetailsFlowNode(
                     }
 
                     override fun startCall(dmRoomId: RoomId, callIntent: CallIntent) {
-                        elementCallEntryPoint.startCall(
+                        elementCallEntryPoint.startCallFromRoom(
                             CallData(
                                 roomId = dmRoomId,
                                 sessionId = room.sessionId,

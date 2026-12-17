@@ -71,6 +71,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
 import io.element.android.features.roomcall.api.aStandByCallState
+import io.element.android.features.roomcall.api.anOngoingCallState
 import io.element.android.libraries.emoji.impl.picker.DefaultEmojiPickerRenderer
 import io.element.android.libraries.emoji.impl.picker.anEmojiPickerState
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
@@ -139,7 +140,7 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on join call invoke expected callback`() = runAndroidComposeUiTest {
+    fun `clicking video call invokes the start callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
         val state = aMessagesState(
             eventSink = eventsRecorder
@@ -147,15 +148,15 @@ class MessagesViewTest : RobolectricTest() {
         ensureCalledOnceWithParam(false) { callback ->
             setMessagesView(
                 state = state,
-                onJoinCallClick = callback,
+                onStartCallClick = callback,
             )
-            val joinCallContentDescription = activity!!.getString(CommonStrings.a11y_start_call)
-            onNodeWithContentDescription(joinCallContentDescription).performClick()
+            val videoCallContentDescription = activity!!.getString(CommonStrings.a11y_start_call)
+            onNodeWithContentDescription(videoCallContentDescription).performClick()
         }
     }
 
     @Test
-    fun `clicking on join voice call invoke expected callback`() = runAndroidComposeUiTest {
+    fun `clicking voice call invokes the start callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
         val state = aMessagesState(
             eventSink = eventsRecorder,
@@ -164,10 +165,19 @@ class MessagesViewTest : RobolectricTest() {
         ensureCalledOnceWithParam(true) { callback ->
             setMessagesView(
                 state = state,
-                onJoinCallClick = callback,
+                onStartCallClick = callback,
             )
-            val joinVoiceCallContentDescription = activity!!.getString(CommonStrings.a11y_start_voice_call)
-            onNodeWithContentDescription(joinVoiceCallContentDescription).performClick()
+            val voiceCallContentDescription = activity!!.getString(CommonStrings.a11y_start_voice_call)
+            onNodeWithContentDescription(voiceCallContentDescription).performClick()
+        }
+    }
+
+    @Test
+    fun `clicking Join on an active call invokes the join callback`() = runAndroidComposeUiTest {
+        val state = aMessagesState(roomCallState = anOngoingCallState(isAudioCall = true))
+        ensureCalledOnceWithParam(true) { callback ->
+            setMessagesView(state = state, onJoinCallClick = callback)
+            clickOn(CommonStrings.action_join)
         }
     }
 
@@ -1079,6 +1089,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     onSendLocationClick: () -> Unit = EnsureNeverCalled(),
     onCreatePollClick: () -> Unit = EnsureNeverCalled(),
     onJoinCallClick: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
+    onStartCallClick: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
     onViewAllPinnedMessagesClick: () -> Unit = EnsureNeverCalled(),
     onThreadsListClicked: () -> Unit = EnsureNeverCalled(),
     knockRequestsBannerView: @Composable () -> Unit = {},
@@ -1098,6 +1109,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
                 onSendLocationClick = onSendLocationClick,
                 onCreatePollClick = onCreatePollClick,
                 onJoinCallClick = onJoinCallClick,
+                onStartCallClick = onStartCallClick,
                 onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
                 knockRequestsBannerView = knockRequestsBannerView,
                 customReactionBottomSheet = {

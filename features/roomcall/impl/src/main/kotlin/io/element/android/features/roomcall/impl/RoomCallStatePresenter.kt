@@ -20,15 +20,21 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.BridgeNetwork
+import io.element.android.libraries.matrix.api.core.bridgeBotCreatorNetwork
+import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.canCall
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
+import io.element.android.libraries.matrix.api.room.resolveNetwork
 
 @Inject
 class RoomCallStatePresenter(
     private val room: JoinedRoom,
+    private val client: MatrixClient,
     private val currentCallService: CurrentCallService,
     private val sessionEnterpriseService: SessionEnterpriseService,
 ) : Presenter<RoomCallState> {
@@ -38,6 +44,12 @@ class RoomCallStatePresenter(
             value = sessionEnterpriseService.isElementCallAvailable()
         }
         val roomInfo by room.roomInfoFlow.collectAsState()
+        val bridgeHint by remember {
+            derivedStateOf { roomInfo.bridgeNetwork.takeUnless { roomInfo.bridgeBotCreatorNetwork != null } }
+        }
+        val verifiedBridgeHint by produceState<BridgeNetwork?>(null, bridgeHint, roomInfo.creators) {
+            value = bridgeHint?.takeIf { client.getRoomBridges(roomInfo)?.singleOrNull()?.resolveNetwork(it) != null }
+        }
         val canJoinCall by room.permissionsAsState(false) { perms -> perms.canCall() }
         val isUserInTheCall by remember {
             derivedStateOf {
@@ -52,7 +64,12 @@ class RoomCallStatePresenter(
         }
         val callState by remember {
             derivedStateOf {
+                val isBridged = roomInfo.bridgeBotCreatorNetwork != null || bridgeHint != null && verifiedBridgeHint == bridgeHint
                 when {
+                    isBridged && !roomInfo.hasRoomCall && !isUserLocallyInTheCall -> RoomCallState.StandBy(
+                        canStartCall = true,
+                        isDM = roomInfo.isDm,
+                    )
                     isAvailable.not() -> RoomCallState.Unavailable
                     roomInfo.hasRoomCall -> RoomCallState.OnGoing(
                         canJoinCall = canJoinCall,

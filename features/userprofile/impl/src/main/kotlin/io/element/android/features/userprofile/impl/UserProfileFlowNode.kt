@@ -85,7 +85,7 @@ class UserProfileFlowNode(
                     }
 
                     override fun startCall(dmRoomId: RoomId, callIntent: CallIntent) {
-                        elementCallEntryPoint.startCall(
+                        elementCallEntryPoint.startCallFromRoom(
                             CallData(
                                 sessionId = sessionId,
                                 roomId = dmRoomId,

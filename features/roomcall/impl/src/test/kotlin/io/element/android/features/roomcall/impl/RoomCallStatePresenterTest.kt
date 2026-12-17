@@ -14,21 +14,52 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.call.test.FakeCurrentCallService
 import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
+import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.StateEventType
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class RoomCallStatePresenterTest {
+    @Test
+    fun `present - a bridge handoff is available without Matrix call permission`() = runTest {
+        val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(
+            initialRoomInfo = aRoomInfo(isDm = true, roomCreators = listOf(UserId("@discordbot:example.org"))),
+            roomPermissions = roomPermissions(false),
+        ))
+        createRoomCallStatePresenter(joinedRoom = room, isElementCallAvailable = false).test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
+        }
+    }
+
+    @Test
+    fun `present - a verified Discord DM can hand off when its ghost created the room`() = runTest {
+        val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(
+            initialRoomInfo = aRoomInfo(isDm = true, roomCreators = listOf(UserId("@_discord_123:example.org"))),
+            roomPermissions = roomPermissions(false),
+        ))
+        val bridges = CompletableDeferred<List<BridgeRoomInfo>>()
+        val client = FakeMatrixClient().apply { roomBridgesResult = { bridges.await() } }
+        createRoomCallStatePresenter(joinedRoom = room, isElementCallAvailable = false, client = client).test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            bridges.complete(listOf(BridgeRoomInfo("discordgo", "456", null, "https://discord.com/channels/@me/456")))
+            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
+        }
+    }
+
     @Test
     fun `present - initial state`() = runTest {
         val room = FakeJoinedRoom(
@@ -420,9 +451,11 @@ class RoomCallStatePresenterTest {
         joinedRoom: JoinedRoom,
         currentCallService: CurrentCallService = FakeCurrentCallService(),
         isElementCallAvailable: Boolean = true,
+        client: MatrixClient = FakeMatrixClient(),
     ): RoomCallStatePresenter {
         return RoomCallStatePresenter(
             room = joinedRoom,
+            client = client,
             currentCallService = currentCallService,
             sessionEnterpriseService = FakeSessionEnterpriseService(
                 isElementCallAvailableResult = { isElementCallAvailable },

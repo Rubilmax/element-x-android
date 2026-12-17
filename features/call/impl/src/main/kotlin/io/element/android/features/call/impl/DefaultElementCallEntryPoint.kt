@@ -11,6 +11,7 @@ package io.element.android.features.call.impl
 import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.features.call.impl.notifications.CallNotificationData
@@ -22,16 +23,21 @@ import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
 @ContributesBinding(AppScope::class)
+@SingleIn(AppScope::class)
 class DefaultElementCallEntryPoint(
     @ApplicationContext private val context: Context,
     private val activeCallManager: ActiveCallManager,
     private val nativeCallEntryPoint: NativeCallEntryPoint,
+    private val bridgeCallHandoff: BridgeCallHandoff,
     private val featureFlagService: FeatureFlagService,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ElementCallEntryPoint {
@@ -39,6 +45,8 @@ class DefaultElementCallEntryPoint(
         const val EXTRA_CALL_TYPE = "EXTRA_CALL_TYPE"
         const val REQUEST_CODE = 2255
     }
+
+    private val pendingRoomCalls = mutableSetOf<Pair<SessionId, RoomId>>()
 
     override fun startCall(callData: CallData) {
         // The flag is backed by storage, so it has to be read asynchronously. Caching it in an
@@ -51,6 +59,20 @@ class DefaultElementCallEntryPoint(
                 nativeCallEntryPoint.startCall(callData)
             } else {
                 context.startActivity(IntentProvider.createIntent(context, callData))
+            }
+        }
+    }
+
+    override fun startCallFromRoom(callData: CallData, room: BaseRoom?) {
+        appCoroutineScope.launch {
+            val key = callData.sessionId to callData.roomId
+            if (!pendingRoomCalls.add(key)) return@launch
+            try {
+                if (!bridgeCallHandoff.open(callData, room)) {
+                    startCall(callData)
+                }
+            } finally {
+                pendingRoomCalls.remove(key)
             }
         }
     }

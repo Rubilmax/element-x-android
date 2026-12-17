@@ -38,6 +38,7 @@ internal fun CallMenuItem(
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
 ) {
     when (roomCallState) {
         RoomCallState.Unavailable -> {
@@ -46,7 +47,7 @@ internal fun CallMenuItem(
         is RoomCallState.StandBy -> {
             StandByCallMenuItem(
                 roomCallState = roomCallState,
-                onJoinCallClick = onJoinCallClick,
+                onStartCallClick = onStartCallClick,
                 modifier = modifier,
             )
         }
@@ -63,14 +64,14 @@ internal fun CallMenuItem(
 @Composable
 private fun StandByCallMenuItem(
     roomCallState: RoomCallState.StandBy,
-    onJoinCallClick: (isAudioCall: Boolean) -> Unit,
+    onStartCallClick: (isAudioCall: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier) {
         // Only show voice call in DMs
         if (roomCallState.isDM) {
             IconButton(
-                onClick = { onJoinCallClick(true) },
+                onClick = { onStartCallClick(true) },
                 enabled = roomCallState.canStartCall,
             ) {
                 Icon(
@@ -80,7 +81,7 @@ private fun StandByCallMenuItem(
             }
         }
         IconButton(
-            onClick = { onJoinCallClick(false) },
+            onClick = { onStartCallClick(false) },
             enabled = roomCallState.canStartCall,
         ) {
             Icon(
