@@ -39,10 +39,19 @@ internal fun CallMenuItem(
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
+    onOpenInOtherAppClick: () -> Unit = {},
 ) {
     when (roomCallState) {
         RoomCallState.Unavailable -> {
             Box(modifier)
+        }
+        RoomCallState.OpenInOtherApp -> {
+            IconButton(onClick = onOpenInOtherAppClick, modifier = modifier) {
+                Icon(
+                    imageVector = CompoundIcons.ArrowUpRight(),
+                    contentDescription = stringResource(CommonStrings.action_open_in_other_app),
+                )
+            }
         }
         is RoomCallState.StandBy -> {
             StandByCallMenuItem(

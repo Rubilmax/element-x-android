@@ -70,6 +70,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
+import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.features.roomcall.api.anOngoingCallState
 import io.element.android.libraries.emoji.impl.picker.DefaultEmojiPickerRenderer
@@ -169,6 +170,18 @@ class MessagesViewTest : RobolectricTest() {
             )
             val voiceCallContentDescription = activity!!.getString(CommonStrings.a11y_start_voice_call)
             onNodeWithContentDescription(voiceCallContentDescription).performClick()
+        }
+    }
+
+    @Test
+    fun `a bridged room replaces both call buttons with Open in app`() = runAndroidComposeUiTest {
+        val state = aMessagesState(roomCallState = RoomCallState.OpenInOtherApp)
+        ensureCalledOnce { callback ->
+            setMessagesView(state = state, onOpenInOtherAppClick = callback)
+            val context = checkNotNull(activity)
+            onNodeWithContentDescription(context.getString(CommonStrings.a11y_start_call)).assertDoesNotExist()
+            onNodeWithContentDescription(context.getString(CommonStrings.a11y_start_voice_call)).assertDoesNotExist()
+            onNodeWithContentDescription(context.getString(CommonStrings.action_open_in_other_app)).performClick()
         }
     }
 
@@ -1090,6 +1103,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     onCreatePollClick: () -> Unit = EnsureNeverCalled(),
     onJoinCallClick: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
     onStartCallClick: (Boolean) -> Unit = EnsureNeverCalledWithParam(),
+    onOpenInOtherAppClick: () -> Unit = EnsureNeverCalled(),
     onViewAllPinnedMessagesClick: () -> Unit = EnsureNeverCalled(),
     onThreadsListClicked: () -> Unit = EnsureNeverCalled(),
     knockRequestsBannerView: @Composable () -> Unit = {},
@@ -1110,6 +1124,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
                 onCreatePollClick = onCreatePollClick,
                 onJoinCallClick = onJoinCallClick,
                 onStartCallClick = onStartCallClick,
+                onOpenInOtherAppClick = onOpenInOtherAppClick,
                 onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
                 knockRequestsBannerView = knockRequestsBannerView,
                 customReactionBottomSheet = {

@@ -139,6 +139,7 @@ class MessagesNode(
         fun navigateToEditPoll(eventId: EventId)
         fun navigateToCurrentLiveLocation()
         fun navigateToRoomCall(roomId: RoomId, isAudioCall: Boolean, isJoining: Boolean)
+        fun openBridgedConversation()
         fun navigateToThread(threadRootId: ThreadId, focusedEventId: EventId?)
         fun navigateToRoomDetails()
         fun navigateToPinnedMessagesList()
@@ -333,6 +334,7 @@ class MessagesNode(
                 onStartCallClick = { isAudioCall ->
                     callback.navigateToRoomCall(room.roomId, isAudioCall, isJoining = false)
                 },
+                onOpenInOtherAppClick = callback::openBridgedConversation,
                 onViewAllPinnedMessagesClick = callback::navigateToPinnedMessagesList,
                 modifier = modifier,
                 knockRequestsBannerView = {

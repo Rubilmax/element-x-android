@@ -80,6 +80,7 @@ class UserProfileNode(
             onShareUser = ::onShareUser,
             onOpenDm = ::onStartDM,
             onStartCall = callback::startCall,
+            onOpenInOtherAppClick = callback::openBridgedConversation,
             openAvatarPreview = callback::navigateToAvatarPreview,
             onVerifyClick = callback::startVerifyUserFlow,
         )

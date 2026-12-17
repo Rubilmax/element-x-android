@@ -28,7 +28,10 @@ class BridgeAppLinksTest {
 
         val links = bridgeAppLinks(BridgeNetwork.Instagram, bridgeInfo, null, emptyList(), isAudioCall = true)
 
-        assertThat(links).containsExactly(BridgeAppLink("https://www.instagram.com/direct/t/123456/", "com.instagram.android"))
+        assertThat(links).containsExactly(
+            BridgeAppLink("ig://direct_v2?id=123456", "com.instagram.android"),
+            BridgeAppLink("https://www.instagram.com/direct/t/123456/", null, browserOnly = true),
+        ).inOrder()
     }
 
     @Test
@@ -45,7 +48,10 @@ class BridgeAppLinksTest {
         val bridgeInfo = BridgeRoomInfo("whatsapp", "12025550123@lid", null, null)
         val userId = UserId("@_whatsapp_12025550123:example.org")
 
-        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, bridgeInfo, userId, emptyList(), isAudioCall = true)).isEmpty()
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, bridgeInfo, userId, emptyList(), isAudioCall = null)).containsExactly(
+            BridgeAppLink(null, "com.whatsapp", whatsAppChatId = "12025550123@lid"),
+            BridgeAppLink(null, "com.whatsapp.w4b", whatsAppChatId = "12025550123@lid"),
+        ).inOrder()
     }
 
     @Test
@@ -55,7 +61,7 @@ class BridgeAppLinksTest {
 
         val links = bridgeAppLinks(BridgeNetwork.WhatsApp, bridgeInfo, userId, listOf("tel:+12025550999"), isAudioCall = true)
 
-        assertThat(links.map { it.url }.distinct()).containsExactly("whatsapp://send?phone=12025550123", "https://wa.me/12025550123")
+        assertThat(links.mapNotNull { it.url }.distinct()).containsExactly("whatsapp://send?phone=12025550123", "https://wa.me/12025550123")
     }
 
     @Test
@@ -89,6 +95,15 @@ class BridgeAppLinksTest {
     }
 
     @Test
+    fun `opening a Telegram DM with a phone number never starts a call`() {
+        val bridge = BridgeRoomInfo("telegram", "user:123", null, null)
+        val user = UserId("@_telegram_123:example.org")
+        val links = bridgeAppLinks(BridgeNetwork.Telegram, bridge, user, listOf("tel:+12025550123"), isAudioCall = null)
+
+        assertThat(links.map { it.url }.distinct()).containsExactly("https://t.me/+12025550123", "tg://openmessage?user_id=123").inOrder()
+    }
+
+    @Test
     fun `Slack opens a DM using the team and channel from the portal ID`() {
         val bridgeInfo = BridgeRoomInfo("slack", "T123-D456", null, null)
 
@@ -114,30 +129,47 @@ class BridgeAppLinksTest {
     }
 
     @Test
-    fun `Messenger prefers the portal links and falls back to the remote recipient`() {
+    fun `Messenger uses the portal and opens the recipient when no portal ID exists`() {
         val bridge = BridgeRoomInfo("facebook", "fb:123456", null, "https://m.me/alice")
         val user = UserId("@_facebook_654321:example.org")
 
         assertThat(bridgeAppLinks(BridgeNetwork.Messenger, bridge, user, emptyList(), isAudioCall = false)).containsExactly(
             BridgeAppLink("https://m.me/alice", "com.facebook.orca"),
-            BridgeAppLink("https://www.messenger.com/t/123456", "com.facebook.orca"),
-            BridgeAppLink("https://m.me/654321", "com.facebook.orca"),
+            BridgeAppLink("fb-messenger://user/654321", "com.facebook.orca"),
+            BridgeAppLink("https://m.me/alice", null),
+            BridgeAppLink("https://www.facebook.com/messages/t/123456/", null, browserOnly = true),
         ).inOrder()
+        assertThat(bridgeAppLinks(BridgeNetwork.Messenger, null, user, emptyList(), isAudioCall = null).first())
+            .isEqualTo(BridgeAppLink("https://m.me/654321", "com.facebook.orca"))
         assertThat(bridgeAppLinks(BridgeNetwork.Messenger, null, null, emptyList(), isAudioCall = false)).isEmpty()
         val malformed = bridge.copy(channelId = "fb:invalid", externalUrl = "https://m.me.evil.example/alice")
         assertThat(bridgeAppLinks(BridgeNetwork.Messenger, malformed, UserId("@_telegram_123:example.org"), emptyList(), isAudioCall = false)).isEmpty()
     }
 
     @Test
-    fun `Instagram accepts verified thread and profile links when there is no numeric thread ID`() {
+    fun `Instagram DMs prefer the bridge contact handle and fall back to the thread link`() {
         val bridge = BridgeRoomInfo("instagram", "non-numeric", null, "https://www.instagram.com/direct/t/123456/")
-        val links = bridgeAppLinks(BridgeNetwork.Instagram, bridge, null, listOf("instagram:element.x"), isAudioCall = true)
+        val user = UserId("@_instagram_654321:example.org")
+        val links = bridgeAppLinks(BridgeNetwork.Instagram, bridge, user, listOf("instagram:element.x"), isAudioCall = null)
 
         assertThat(links).containsExactly(
-            BridgeAppLink("https://www.instagram.com/direct/t/123456/", "com.instagram.android"),
             BridgeAppLink("https://ig.me/m/element.x", "com.instagram.android"),
+            BridgeAppLink("ig://direct_v2?id=123456", "com.instagram.android"),
+            BridgeAppLink("https://ig.me/m/element.x", null),
+            BridgeAppLink("https://www.instagram.com/direct/t/123456/", null, browserOnly = true),
         ).inOrder()
         assertThat(bridgeAppLinks(BridgeNetwork.Instagram, null, null, emptyList(), isAudioCall = true)).isEmpty()
+    }
+
+    @Test
+    fun `Instagram uses a direct message URL supplied by the bridge`() {
+        val url = "https://ig.me/m/element.x"
+        val bridge = BridgeRoomInfo("instagram", null, null, url)
+        assertThat(bridgeAppLinks(BridgeNetwork.Instagram, bridge, null, emptyList(), isAudioCall = null, isDirect = true)).containsExactly(
+            BridgeAppLink(url, "com.instagram.android"),
+            BridgeAppLink(url, null),
+        ).inOrder()
+        assertThat(bridgeAppLinks(BridgeNetwork.Instagram, bridge, null, emptyList(), isAudioCall = null, isDirect = false)).isEmpty()
     }
 
     @Test
@@ -202,13 +234,82 @@ class BridgeAppLinksTest {
         val group = BridgeRoomInfo("whatsapp", "123456@g.us", null, null)
         val profile = listOf("tel:+12025550999")
 
-        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, null, user, emptyList(), isAudioCall = true).map { it.url }.distinct())
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, null, user, emptyList(), isAudioCall = true).mapNotNull { it.url }.distinct())
             .containsExactly("whatsapp://send?phone=12025550123", "https://wa.me/12025550123")
-        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, group.copy(channelId = "34@lid"), user, profile, isAudioCall = false).map { it.url }.distinct())
+        val lidLinks = bridgeAppLinks(BridgeNetwork.WhatsApp, group.copy(channelId = "34@lid"), user, profile, isAudioCall = false)
+        assertThat(lidLinks.mapNotNull { it.url }.distinct())
             .containsExactly("whatsapp://send?phone=12025550999", "https://wa.me/12025550999")
-        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, group, user, profile, isAudioCall = true)).isEmpty()
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, group, user, profile, isAudioCall = null, isDirect = false)).containsExactly(
+            BridgeAppLink(null, "com.whatsapp", whatsAppChatId = "123456@g.us"),
+            BridgeAppLink(null, "com.whatsapp.w4b", whatsAppChatId = "123456@g.us"),
+        ).inOrder()
         val matchingPortal = group.copy(channelId = "12025550123@s.whatsapp.net", externalUrl = "https://wa.me/12025550123/")
         assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, matchingPortal, user, profile, isAudioCall = true).first())
             .isEqualTo(BridgeAppLink("https://wa.me/12025550123/", "com.whatsapp"))
+    }
+
+    @Test
+    fun `WhatsApp restores the JID for legacy LID contacts and numeric group IDs`() {
+        val contact = UserId("@whatsapp_lid-12025550123:example.org")
+        val group = BridgeRoomInfo("whatsapp", "120363012345678901", null, null)
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, null, contact, emptyList(), isAudioCall = null).first().whatsAppChatId)
+            .isEqualTo("12025550123@lid")
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, group, null, emptyList(), isAudioCall = null).first().whatsAppChatId)
+            .isEqualTo("120363012345678901@g.us")
+    }
+
+    @Test
+    fun `WhatsApp uses group invite links when the bridge has no group ID`() {
+        val url = "https://chat.whatsapp.com/ExampleGroupInvite"
+        val group = BridgeRoomInfo("whatsapp", null, null, url)
+        assertThat(bridgeAppLinks(BridgeNetwork.WhatsApp, group, null, emptyList(), isAudioCall = null)).containsExactly(
+            BridgeAppLink(url, "com.whatsapp"),
+            BridgeAppLink(url, "com.whatsapp.w4b"),
+            BridgeAppLink(url, null),
+        ).inOrder()
+    }
+
+    @Test
+    fun `Messenger opens a direct chat by portal ID without a contact profile`() {
+        val bridge = BridgeRoomInfo("facebook", "123456", null, null)
+
+        assertThat(bridgeAppLinks(BridgeNetwork.Messenger, bridge, null, emptyList(), isAudioCall = null, isDirect = true)).containsExactly(
+            BridgeAppLink("https://m.me/123456", "com.facebook.orca"),
+            BridgeAppLink("fb-messenger://user/123456", "com.facebook.orca"),
+            BridgeAppLink("https://m.me/123456", null),
+            BridgeAppLink("https://www.facebook.com/messages/t/123456/", null, browserOnly = true),
+        ).inOrder()
+    }
+
+    @Test
+    fun `Messenger uses a group invite supplied by the bridge when there is no thread ID`() {
+        val invite = "https://m.me/j/ExampleGroupInvite"
+        val bridge = BridgeRoomInfo("facebook", null, null, invite)
+
+        assertThat(bridgeAppLinks(BridgeNetwork.Messenger, bridge, null, emptyList(), isAudioCall = null)).containsExactly(
+            BridgeAppLink(invite, "com.facebook.orca"),
+            BridgeAppLink(invite, null),
+        ).inOrder()
+    }
+
+    @Test
+    fun `Messenger opens the group thread with a matching web fallback`() {
+        val bridge = BridgeRoomInfo("facebook", "fb:123456", null, "https://www.messenger.com/t/123456")
+        val member = UserId("@_facebook_654321:example.org")
+        assertThat(bridgeAppLinks(BridgeNetwork.Messenger, bridge, member, emptyList(), isAudioCall = null, isDirect = false)).containsExactly(
+            BridgeAppLink("fb-messenger://groupthreadfbid/123456", "com.facebook.orca"),
+            BridgeAppLink("https://www.facebook.com/messages/t/123456/", null, browserOnly = true),
+        ).inOrder()
+    }
+
+    @Test
+    fun `Messenger preserves the bridge URL for encrypted web threads`() {
+        val url = "https://www.facebook.com/messages/e2ee/t/123456/"
+        val bridge = BridgeRoomInfo("facebook", null, null, url)
+
+        assertThat(bridgeAppLinks(BridgeNetwork.Messenger, bridge, null, emptyList(), isAudioCall = null)).containsExactly(
+            BridgeAppLink("fb-messenger://groupthreadfbid/123456", "com.facebook.orca"),
+            BridgeAppLink(url, null, browserOnly = true),
+        ).inOrder()
     }
 }

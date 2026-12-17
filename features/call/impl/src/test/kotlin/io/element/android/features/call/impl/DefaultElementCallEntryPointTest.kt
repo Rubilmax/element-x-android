@@ -143,6 +143,138 @@ class DefaultElementCallEntryPointTest : RobolectricTest() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun `Open in app launches WhatsApp with the group JID and no message`() = runTest {
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(roomCreators = listOf(UserId("@whatsappbot:example.org"))))
+        val client = FakeMatrixClient().apply {
+            roomBridgesResult = { listOf(BridgeRoomInfo("whatsapp", "120363012345678901@g.us", null, null)) }
+        }
+        val entryPoint = createEntryPoint(client = client)
+
+        entryPoint.openBridgedConversation(A_SESSION_ID, A_ROOM_ID, room)
+        advanceUntilIdle()
+
+        val application = shadowOf(RuntimeEnvironment.getApplication())
+        val intent = application.nextStartedActivity
+        assertThat(intent.action).isEqualTo("com.whatsapp.Conversation")
+        assertThat(intent.`package`).isEqualTo("com.whatsapp")
+        assertThat(intent.getStringExtra("jid")).isEqualTo("120363012345678901@g.us")
+        assertThat(intent.hasExtra(Intent.EXTRA_TEXT)).isFalse()
+        assertThat(application.nextStartedActivity).isNull()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `Open in app prefers the Instagram handle before a numeric thread link`() = runTest {
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(
+            isDm = true,
+            heroes = listOf(MatrixUser(UserId("@instagram_123:example.org"))),
+            roomCreators = listOf(UserId("@instagrambot:example.org")),
+        ))
+        val client = FakeMatrixClient().apply {
+            givenGetRoomResult(A_ROOM_ID, room)
+            roomBridgesResult = { listOf(BridgeRoomInfo("instagram", "456", null, null)) }
+            bridgeUserIdentifiers = listOf("instagram:element.x")
+        }
+
+        createEntryPoint(client = client).openBridgedConversation(A_SESSION_ID, A_ROOM_ID)
+        advanceUntilIdle()
+
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertThat(intent.`package`).isEqualTo("com.instagram.android")
+        assertThat(intent.dataString).isEqualTo("https://ig.me/m/element.x")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `Open in app uses the WhatsApp contact phone when the portal uses a LID`() = runTest {
+        val contact = UserId("@whatsapp_lid-123:example.org")
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(
+            isDm = true,
+            heroes = listOf(MatrixUser(contact)),
+            roomCreators = listOf(UserId("@whatsappbot:example.org")),
+        ))
+        val client = FakeMatrixClient().apply {
+            roomBridgesResult = { listOf(BridgeRoomInfo("whatsapp", "123@lid", null, null)) }
+            bridgeUserIdentifiers = listOf("tel:+12025550123")
+        }
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) {
+                if (intent.`package` != null) throw ActivityNotFoundException()
+                super.startActivity(intent)
+            }
+        }
+        val entryPoint = createEntryPoint(client = client, bridgeContext = context)
+
+        entryPoint.openBridgedConversation(A_SESSION_ID, A_ROOM_ID, room)
+        advanceUntilIdle()
+
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertThat(intent.dataString).isEqualTo("https://wa.me/12025550123")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `Open in app still opens a legacy WhatsApp LID without portal metadata`() = runTest {
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(
+            isDm = true,
+            heroes = listOf(MatrixUser(UserId("@whatsapp_lid-123:example.org"))),
+            roomCreators = listOf(UserId("@whatsappbot:example.org")),
+        ))
+
+        createEntryPoint().openBridgedConversation(A_SESSION_ID, A_ROOM_ID, room)
+        advanceUntilIdle()
+
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertThat(intent.action).isEqualTo("com.whatsapp.Conversation")
+        assertThat(intent.getStringExtra("jid")).isEqualTo("123@lid")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `Open in app uses the same Messenger group in the web fallback`() = runTest {
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo(roomCreators = listOf(UserId("@facebookbot:example.org"))))
+        val client = FakeMatrixClient().apply {
+            roomBridgesResult = { listOf(BridgeRoomInfo("facebook", "123456", null, null)) }
+        }
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) {
+                if (intent.`package` == "com.facebook.orca") {
+                    assertThat(intent.dataString).isEqualTo("fb-messenger://groupthreadfbid/123456")
+                    throw ActivityNotFoundException()
+                }
+                super.startActivity(intent)
+            }
+        }
+        val entryPoint = createEntryPoint(client = client, bridgeContext = context)
+
+        entryPoint.openBridgedConversation(A_SESSION_ID, A_ROOM_ID, room)
+        advanceUntilIdle()
+
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertThat(intent.`package`).isNull()
+        assertThat(intent.selector?.hasCategory(Intent.CATEGORY_APP_BROWSER)).isTrue()
+        assertThat(intent.dataString).isEqualTo("https://www.facebook.com/messages/t/123456/")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `Open in app never starts a Matrix call when there is no bridge`() = runTest {
+        val room = FakeBaseRoom(initialRoomInfo = aRoomInfo())
+        val startNativeCall = lambdaRecorder<CallData, Unit> {}
+        val entryPoint = createEntryPoint(
+            nativeCallEntryPoint = FakeNativeCallEntryPoint(startNativeCall),
+            isNativeCallEnabled = true,
+        )
+
+        entryPoint.openBridgedConversation(A_SESSION_ID, A_ROOM_ID, room)
+        advanceUntilIdle()
+
+        assertThat(shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity).isNull()
+        startNativeCall.assertions().isNeverCalled()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun `room button opens the bridged Discord DM when it has no calling link`() = runTest {
         val client = FakeMatrixClient().apply {
             givenGetRoomResult(A_ROOM_ID, FakeBaseRoom(initialRoomInfo = aRoomInfo(

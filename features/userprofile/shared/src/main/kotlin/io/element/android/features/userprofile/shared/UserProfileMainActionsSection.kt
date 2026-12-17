@@ -30,7 +30,9 @@ fun UserProfileMainActionsSection(
     onShareUser: () -> Unit,
     onStartDM: () -> Unit,
     onCall: (CallIntent) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    canOpenInOtherApp: Boolean = false,
+    onOpenInOtherAppClick: () -> Unit = {},
 ) {
     Row(
         modifier
@@ -45,7 +47,13 @@ fun UserProfileMainActionsSection(
                 onClick = onStartDM,
             )
         }
-        if (canCall) {
+        if (canOpenInOtherApp) {
+            MainActionButton(
+                title = stringResource(CommonStrings.action_open_in_other_app),
+                imageVector = CompoundIcons.ArrowUpRight(),
+                onClick = onOpenInOtherAppClick,
+            )
+        } else if (canCall) {
             MainActionButton(
                 title = stringResource(CommonStrings.action_call),
                 imageVector = CompoundIcons.VoiceCall(),

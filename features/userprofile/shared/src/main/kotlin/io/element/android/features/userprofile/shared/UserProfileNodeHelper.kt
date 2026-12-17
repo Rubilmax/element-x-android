@@ -26,6 +26,7 @@ class UserProfileNodeHelper(
         fun navigateToAvatarPreview(username: String, avatarUrl: String)
         fun navigateToRoom(roomId: RoomId)
         fun startCall(dmRoomId: RoomId, callIntent: CallIntent)
+        fun openBridgedConversation(dmRoomId: RoomId)
         fun startVerifyUserFlow(userId: UserId)
     }
 

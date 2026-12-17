@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.call.api.BridgeCallAction
+import io.element.android.features.call.api.getBridgeCallAction
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.startchat.api.StartDMAction
 import io.element.android.features.userprofile.api.UserProfileEvent
@@ -34,11 +36,8 @@ import io.element.android.libraries.core.bool.orFalse
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
-import io.element.android.libraries.matrix.api.core.bridgeBotCreatorNetwork
-import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.room.powerlevels.canCall
 import io.element.android.libraries.matrix.api.room.powerlevels.use
-import io.element.android.libraries.matrix.api.room.resolveNetwork
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,27 +66,23 @@ class UserProfilePresenter(
     }
 
     @Composable
-    private fun getCanCall(roomId: RoomId?): State<Boolean> {
+    private fun getCallAction(roomId: RoomId?): State<BridgeCallAction?> {
         val isElementCallAvailable by produceState(initialValue = false, roomId) {
             value = sessionEnterpriseService.isElementCallAvailable()
         }
-        return produceState(initialValue = false, isElementCallAvailable, roomId) {
-            value = if (client.isMe(userId)) {
-                false
+        return produceState<BridgeCallAction?>(null, isElementCallAvailable, roomId) {
+            value = if (client.isMe(userId) || roomId == null) {
+                null
             } else {
-                roomId
-                    ?.let { client.getRoom(it) }
-                    ?.use { room ->
-                        val info = room.info()
-                        val canUseElementCall = isElementCallAvailable && room.roomPermissions().use(false) { perms -> perms.canCall() }
-                        when {
-                            canUseElementCall -> true
-                            info.hasRoomCall -> false
-                            info.bridgeBotCreatorNetwork != null -> true
-                            else -> info.bridgeNetwork?.let { client.getRoomBridges(info)?.singleOrNull()?.resolveNetwork(it) } != null
-                        }
-                    }
-                    .orFalse()
+                client.getRoom(roomId)?.use { room ->
+                val info = room.info()
+                val bridgeAction = if (info.hasRoomCall) null else client.getBridgeCallAction(room, info)
+                when {
+                    bridgeAction != null -> bridgeAction
+                    isElementCallAvailable && room.roomPermissions().use(false) { it.canCall() } -> BridgeCallAction.Call
+                    else -> null
+                }
+            }
             }
         }
     }
@@ -100,7 +95,7 @@ class UserProfilePresenter(
         val startDmActionState: MutableState<AsyncAction<RoomId>> = remember { mutableStateOf(AsyncAction.Uninitialized) }
         val isBlocked: MutableState<AsyncData<Boolean>> = remember { mutableStateOf(AsyncData.Uninitialized) }
         val dmRoomId by getDmRoomId()
-        val canCall by getCanCall(dmRoomId)
+        val callAction by getCallAction(dmRoomId)
         LaunchedEffect(Unit) {
             client.ignoredUsersFlow
                 .map { ignoredUsers -> userId in ignoredUsers }
@@ -161,7 +156,8 @@ class UserProfilePresenter(
             displayConfirmationDialog = confirmationDialog,
             isCurrentUser = isCurrentUser,
             dmRoomId = dmRoomId,
-            canCall = canCall,
+            canCall = callAction == BridgeCallAction.Call,
+            canOpenInOtherApp = callAction == BridgeCallAction.OpenInOtherApp,
             snackbarMessage = null,
             eventSink = ::handleEvent,
         )

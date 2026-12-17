@@ -65,6 +65,7 @@ class RoomDetailsNode(
         fun navigateToSecurityAndPrivacy()
         fun navigateToRoomMemberDetails(userId: UserId)
         fun navigateToRoomCall(callIntent: CallIntent, isJoining: Boolean)
+        fun openBridgedConversation()
         fun navigateToReportRoom()
         fun navigateToSelectNewOwnersWhenLeaving()
     }
@@ -138,6 +139,7 @@ class RoomDetailsNode(
             onJoinCallClick = { callIntent ->
                 callback.navigateToRoomCall(callIntent, isJoining = isJoiningCall)
             },
+            onOpenInOtherAppClick = callback::openBridgedConversation,
             onPinnedMessagesClick = callback::navigateToPinnedMessagesList,
             onKnockRequestsClick = callback::navigateToKnockRequestsList,
             onSecurityAndPrivacyClick = callback::navigateToSecurityAndPrivacy,

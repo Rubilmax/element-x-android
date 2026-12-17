@@ -85,6 +85,7 @@ class RoomMemberDetailsNode(
             onShareUser = ::onShareUser,
             onOpenDm = ::navigateToRoom,
             onStartCall = ::onStartCall,
+            onOpenInOtherAppClick = callback::openBridgedConversation,
             openAvatarPreview = callback::navigateToAvatarPreview,
             onVerifyClick = callback::startVerifyUserFlow,
         )

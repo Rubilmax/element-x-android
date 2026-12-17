@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.StateEventType
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -41,7 +42,7 @@ class RoomCallStatePresenterTest {
             roomPermissions = roomPermissions(false),
         ))
         createRoomCallStatePresenter(joinedRoom = room, isElementCallAvailable = false).test {
-            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
+            assertThat(awaitItem()).isEqualTo(RoomCallState.OpenInOtherApp)
         }
     }
 
@@ -56,6 +57,28 @@ class RoomCallStatePresenterTest {
         createRoomCallStatePresenter(joinedRoom = room, isElementCallAvailable = false, client = client).test {
             assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
             bridges.complete(listOf(BridgeRoomInfo("discordgo", "456", null, "https://discord.com/channels/@me/456")))
+            assertThat(awaitItem()).isEqualTo(RoomCallState.OpenInOtherApp)
+        }
+    }
+
+    @Test
+    fun `present - a Telegram DM shows call buttons when its contact has a matching phone number`() = runTest {
+        val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(
+            initialRoomInfo = aRoomInfo(
+                isDm = true,
+                roomCreators = listOf(UserId("@telegrambot:example.org")),
+                heroes = listOf(MatrixUser(UserId("@telegram_123:example.org"))),
+            ),
+            roomPermissions = roomPermissions(false),
+        ))
+        val bridges = CompletableDeferred<List<BridgeRoomInfo>>()
+        val client = FakeMatrixClient().apply {
+            roomBridgesResult = { bridges.await() }
+            bridgeUserIdentifiers = listOf("tel:+12025550123")
+        }
+        createRoomCallStatePresenter(joinedRoom = room, isElementCallAvailable = false, client = client).test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.OpenInOtherApp)
+            bridges.complete(listOf(BridgeRoomInfo("telegram", "user:123", null, null)))
             assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
         }
     }

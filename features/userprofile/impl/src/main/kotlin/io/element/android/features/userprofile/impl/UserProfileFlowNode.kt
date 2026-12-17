@@ -94,6 +94,10 @@ class UserProfileFlowNode(
                         )
                     }
 
+                    override fun openBridgedConversation(dmRoomId: RoomId) {
+                        elementCallEntryPoint.openBridgedConversation(sessionId, dmRoomId)
+                    }
+
                     override fun startVerifyUserFlow(userId: UserId) {
                         backstack.push(NavTarget.VerifyUser(userId))
                     }

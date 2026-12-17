@@ -11,6 +11,8 @@ package io.element.android.features.call.test
 import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.tests.testutils.lambda.lambdaError
@@ -33,6 +35,8 @@ class FakeElementCallEntryPoint(
     }
 
     override fun startCallFromRoom(callData: CallData, room: BaseRoom?) = startCall(callData)
+
+    override fun openBridgedConversation(sessionId: SessionId, roomId: RoomId, room: BaseRoom?) = lambdaError()
 
     override suspend fun handleIncomingCall(
         callData: CallData,

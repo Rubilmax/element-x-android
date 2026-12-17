@@ -15,6 +15,7 @@ import io.element.android.features.roomcall.api.RoomCallState.StandBy
 @Immutable
 sealed interface RoomCallState {
     data object Unavailable : RoomCallState
+    data object OpenInOtherApp : RoomCallState
 
     data class StandBy(
         val canStartCall: Boolean,
@@ -30,7 +31,7 @@ sealed interface RoomCallState {
 }
 
 fun RoomCallState.hasPermissionToJoin() = when (this) {
-    RoomCallState.Unavailable -> false
+    RoomCallState.Unavailable, RoomCallState.OpenInOtherApp -> false
     is StandBy -> canStartCall
     is OnGoing -> canJoinCall
 }

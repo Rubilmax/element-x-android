@@ -62,6 +62,7 @@ open class RoomDetailsStatePreviewParam : PreviewParameterProvider<RoomDetailsSt
             aSharedHistoryRoomDetailsState(roomHistoryVisibility = RoomHistoryVisibility.Shared),
             aSharedHistoryRoomDetailsState(roomHistoryVisibility = RoomHistoryVisibility.WorldReadable),
             aRoomDetailsState(automaticMediaDownloadEnabled = false),
+            aRoomDetailsState(roomCallState = RoomCallState.OpenInOtherApp),
             // Add other state here
         )
 }

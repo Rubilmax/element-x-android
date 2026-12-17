@@ -128,6 +128,17 @@ class UserProfileViewTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `Open in app passes the bridged DM room ID`() = runAndroidComposeUiTest {
+        ensureCalledOnceWithParam(A_ROOM_ID) { callback ->
+            setUserProfileView(
+                state = aUserProfileState(dmRoomId = A_ROOM_ID, canOpenInOtherApp = true),
+                onOpenInOtherAppClick = callback,
+            )
+            clickOn(CommonStrings.action_open_in_other_app)
+        }
+    }
+
     @Config(qualifiers = "h1024dp")
     @Test
     fun `on Block user clicked - a BlockUser event is emitted with needsConfirmation`() = runAndroidComposeUiTest {
@@ -228,6 +239,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setUserProfileView(
     onShareUser: () -> Unit = EnsureNeverCalled(),
     onDmStarted: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
     onStartCall: (RoomId, CallIntent) -> Unit = EnsureNeverCalledWithTwoParams(),
+    onOpenInOtherAppClick: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
     onVerifyClick: (UserId) -> Unit = EnsureNeverCalledWithParam(),
     goBack: () -> Unit = EnsureNeverCalled(),
     openAvatarPreview: (String, String) -> Unit = EnsureNeverCalledWithTwoParams(),
@@ -238,6 +250,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setUserProfileView(
             onShareUser = onShareUser,
             onOpenDm = onDmStarted,
             onStartCall = onStartCall,
+            onOpenInOtherAppClick = onOpenInOtherAppClick,
             goBack = goBack,
             openAvatarPreview = openAvatarPreview,
             onVerifyClick = onVerifyClick,

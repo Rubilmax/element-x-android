@@ -56,6 +56,7 @@ fun UserProfileView(
     openAvatarPreview: (username: String, url: String) -> Unit,
     onVerifyClick: (UserId) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenInOtherAppClick: (RoomId) -> Unit = {},
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
     Scaffold(
@@ -88,9 +89,11 @@ fun UserProfileView(
             UserProfileMainActionsSection(
                 isCurrentUser = state.isCurrentUser,
                 canCall = state.canCall,
+                canOpenInOtherApp = state.canOpenInOtherApp,
                 onShareUser = onShareUser,
                 onStartDM = { state.eventSink(UserProfileEvent.StartDM) },
-                onCall = { intent -> state.dmRoomId?.let { onStartCall(it, intent) } }
+                onCall = { intent -> state.dmRoomId?.let { onStartCall(it, intent) } },
+                onOpenInOtherAppClick = { state.dmRoomId?.let(onOpenInOtherAppClick) },
             )
             Spacer(modifier = Modifier.height(26.dp))
             if (!state.isCurrentUser) {

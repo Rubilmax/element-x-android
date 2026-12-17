@@ -174,6 +174,7 @@ fun MessagesView(
     composerEmojiPicker: @Composable (height: Dp) -> Unit,
     modifier: Modifier = Modifier,
     onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
+    onOpenInOtherAppClick: () -> Unit = {},
     forceJumpToBottomVisibility: Boolean = false,
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
@@ -340,6 +341,7 @@ fun MessagesView(
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
                                         onStartCallClick = onStartCallClick,
+                                        onOpenInOtherAppClick = onOpenInOtherAppClick,
                                         onThreadsListClick = onThreadsListClick
                                     )
                                 }
@@ -566,6 +568,7 @@ internal fun RowScope.MessagesMenuActions(
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
     onStartCallClick: (isAudioCall: Boolean) -> Unit = onJoinCallClick,
+    onOpenInOtherAppClick: () -> Unit = {},
 ) {
     if (displayThreads) {
         Icon(
@@ -579,6 +582,7 @@ internal fun RowScope.MessagesMenuActions(
         roomCallState = roomCallState,
         onJoinCallClick = onJoinCallClick,
         onStartCallClick = onStartCallClick,
+        onOpenInOtherAppClick = onOpenInOtherAppClick,
     )
     Spacer(Modifier.width(8.dp))
 }

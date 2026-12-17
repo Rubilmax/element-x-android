@@ -26,9 +26,10 @@ data class UserProfileState(
     val isCurrentUser: Boolean,
     val dmRoomId: RoomId?,
     val canCall: Boolean,
+    val canOpenInOtherApp: Boolean,
     val snackbarMessage: SnackbarMessage?,
     val displayedStatus: DisplayedStatus?,
-    val eventSink: (UserProfileEvent) -> Unit
+    val eventSink: (UserProfileEvent) -> Unit,
 ) {
     enum class ConfirmationDialog {
         Block,

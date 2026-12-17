@@ -46,7 +46,7 @@ class DefaultElementCallEntryPoint(
         const val REQUEST_CODE = 2255
     }
 
-    private val pendingRoomCalls = mutableSetOf<Pair<SessionId, RoomId>>()
+    private val pendingRoomActions = mutableSetOf<Pair<SessionId, RoomId>>()
 
     override fun startCall(callData: CallData) {
         // The flag is backed by storage, so it has to be read asynchronously. Caching it in an
@@ -64,15 +64,27 @@ class DefaultElementCallEntryPoint(
     }
 
     override fun startCallFromRoom(callData: CallData, room: BaseRoom?) {
+        launchRoomAction(callData.sessionId, callData.roomId) {
+            if (!bridgeCallHandoff.open(callData.sessionId, callData.roomId, room, callData.isAudioCall)) {
+                startCall(callData)
+            }
+        }
+    }
+
+    override fun openBridgedConversation(sessionId: SessionId, roomId: RoomId, room: BaseRoom?) {
+        launchRoomAction(sessionId, roomId) {
+            bridgeCallHandoff.open(sessionId, roomId, room)
+        }
+    }
+
+    private fun launchRoomAction(sessionId: SessionId, roomId: RoomId, action: suspend () -> Unit) {
         appCoroutineScope.launch {
-            val key = callData.sessionId to callData.roomId
-            if (!pendingRoomCalls.add(key)) return@launch
+            val key = sessionId to roomId
+            if (!pendingRoomActions.add(key)) return@launch
             try {
-                if (!bridgeCallHandoff.open(callData, room)) {
-                    startCall(callData)
-                }
+                action()
             } finally {
-                pendingRoomCalls.remove(key)
+                pendingRoomActions.remove(key)
             }
         }
     }

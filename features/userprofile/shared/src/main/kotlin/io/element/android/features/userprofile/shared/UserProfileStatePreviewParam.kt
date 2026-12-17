@@ -34,6 +34,7 @@ open class UserProfileStatePreviewParam : PreviewParameterProvider<UserProfileSt
             aUserProfileState(canCall = true),
             aUserProfileState(startDmActionState = ConfirmingStartDmWithMatrixUser(aMatrixUser(), isUserIdentityUnknown = false)),
             aUserProfileState(verificationState = UserProfileVerificationState.VERIFICATION_VIOLATION),
+            aUserProfileState(canOpenInOtherApp = true, dmRoomId = RoomId("!dm:example.org")),
         )
 }
 
@@ -50,6 +51,7 @@ fun aUserProfileState(
     canCall: Boolean = false,
     snackbarMessage: SnackbarMessage? = null,
     displayedStatus: DisplayedStatus? = null,
+    canOpenInOtherApp: Boolean = false,
     eventSink: (UserProfileEvent) -> Unit = {},
 ) = UserProfileState(
     userId = userId,
@@ -62,6 +64,7 @@ fun aUserProfileState(
     isCurrentUser = isCurrentUser,
     dmRoomId = dmRoomId,
     canCall = canCall,
+    canOpenInOtherApp = canOpenInOtherApp,
     snackbarMessage = snackbarMessage,
     displayedStatus = displayedStatus,
     eventSink = eventSink,

@@ -242,6 +242,10 @@ class RoomDetailsFlowNode(
                         }
                     }
 
+                    override fun openBridgedConversation() {
+                        elementCallEntryPoint.openBridgedConversation(room.sessionId, room.roomId, room)
+                    }
+
                     override fun navigateToReportRoom() {
                         backstack.push(NavTarget.ReportRoom)
                     }
@@ -319,6 +323,10 @@ class RoomDetailsFlowNode(
                                 isAudioCall = callIntent == CallIntent.AUDIO
                             )
                         )
+                    }
+
+                    override fun openBridgedConversation(dmRoomId: RoomId) {
+                        elementCallEntryPoint.openBridgedConversation(room.sessionId, dmRoomId)
                     }
 
                     override fun startVerifyUserFlow(userId: UserId) {

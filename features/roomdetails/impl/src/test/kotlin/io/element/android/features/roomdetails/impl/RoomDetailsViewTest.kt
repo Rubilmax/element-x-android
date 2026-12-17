@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roomdetails.impl.members.aRoomMember
 import io.element.android.features.userprofile.shared.aUserProfileState
 import io.element.android.libraries.matrix.api.core.UserId
@@ -147,6 +148,23 @@ class RoomDetailsViewTest : RobolectricTest() {
                 onJoinCallClick = callback,
             )
             clickOn(CommonStrings.common_video)
+        }
+    }
+
+    @Test
+    fun `Open in app replaces the call actions for a bridged DM`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setRoomDetailView(
+                state = aRoomDetailsState(
+                    roomCallState = RoomCallState.OpenInOtherApp,
+                    roomType = RoomDetailsType.Dm(aRoomMember(UserId("@other:local.org"))),
+                ),
+                onOpenInOtherAppClick = callback,
+            )
+            val context = checkNotNull(activity)
+            onNodeWithText(context.getString(CommonStrings.action_call)).assertDoesNotExist()
+            onNodeWithText(context.getString(CommonStrings.common_video)).assertDoesNotExist()
+            clickOn(CommonStrings.action_open_in_other_app)
         }
     }
 
@@ -387,6 +405,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomDetailView(
     onSecurityAndPrivacyClick: () -> Unit = EnsureNeverCalled(),
     onProfileClick: (UserId) -> Unit = EnsureNeverCalledWithParam(),
     onReportRoomClick: () -> Unit = EnsureNeverCalled(),
+    onOpenInOtherAppClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
         RoomDetailsView(
@@ -407,6 +426,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomDetailView(
             onSecurityAndPrivacyClick = onSecurityAndPrivacyClick,
             onProfileClick = onProfileClick,
             onReportRoomClick = onReportRoomClick,
+            onOpenInOtherAppClick = onOpenInOtherAppClick,
             leaveRoomView = {},
         )
     }

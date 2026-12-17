@@ -12,16 +12,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.Inject
+import io.element.android.features.call.api.BridgeCallAction
 import io.element.android.features.call.api.CurrentCall
 import io.element.android.features.call.api.CurrentCallService
+import io.element.android.features.call.api.getBridgeCallAction
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.MatrixClient
-import io.element.android.libraries.matrix.api.core.BridgeNetwork
 import io.element.android.libraries.matrix.api.core.bridgeBotCreatorNetwork
 import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -29,7 +31,6 @@ import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.canCall
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
-import io.element.android.libraries.matrix.api.room.resolveNetwork
 
 @Inject
 class RoomCallStatePresenter(
@@ -44,11 +45,11 @@ class RoomCallStatePresenter(
             value = sessionEnterpriseService.isElementCallAvailable()
         }
         val roomInfo by room.roomInfoFlow.collectAsState()
-        val bridgeHint by remember {
-            derivedStateOf { roomInfo.bridgeNetwork.takeUnless { roomInfo.bridgeBotCreatorNetwork != null } }
-        }
-        val verifiedBridgeHint by produceState<BridgeNetwork?>(null, bridgeHint, roomInfo.creators) {
-            value = bridgeHint?.takeIf { client.getRoomBridges(roomInfo)?.singleOrNull()?.resolveNetwork(it) != null }
+        val bridgeAction by key(roomInfo.bridgeNetwork, roomInfo.creators, roomInfo.isDm, roomInfo.heroes.map { it.userId }, roomInfo.hasRoomCall) {
+            val initialAction = roomInfo.bridgeBotCreatorNetwork?.let { BridgeCallAction.OpenInOtherApp }
+            produceState(initialAction) {
+                if (!roomInfo.hasRoomCall) value = client.getBridgeCallAction(room, roomInfo)
+            }
         }
         val canJoinCall by room.permissionsAsState(false) { perms -> perms.canCall() }
         val isUserInTheCall by remember {
@@ -62,32 +63,25 @@ class RoomCallStatePresenter(
                 (currentCall as? CurrentCall.RoomCall)?.roomId == room.roomId
             }
         }
-        val callState by remember {
-            derivedStateOf {
-                val isBridged = roomInfo.bridgeBotCreatorNetwork != null || bridgeHint != null && verifiedBridgeHint == bridgeHint
-                when {
-                    isBridged && !roomInfo.hasRoomCall && !isUserLocallyInTheCall -> RoomCallState.StandBy(
-                        canStartCall = true,
-                        isDM = roomInfo.isDm,
-                    )
-                    isAvailable.not() -> RoomCallState.Unavailable
-                    roomInfo.hasRoomCall -> RoomCallState.OnGoing(
-                        canJoinCall = canJoinCall,
-                        isUserInTheCall = isUserInTheCall,
-                        isUserLocallyInTheCall = isUserLocallyInTheCall,
-                        isAudioCall = roomInfo.activeCallIntentConsensus.isAudio(),
-                    )
-                    else -> {
-                        val isEmptyDm = roomInfo.isDm && roomInfo.joinedMembersCount <= 1
-                        RoomCallState.StandBy(
-                            canStartCall = canJoinCall && !isEmptyDm,
-                            isDM = roomInfo.isDm
-                        )
-                    }
-                }
+        val idle = !roomInfo.hasRoomCall && !isUserLocallyInTheCall
+        return when {
+            idle && bridgeAction == BridgeCallAction.Call -> RoomCallState.StandBy(canStartCall = true, isDM = roomInfo.isDm)
+            idle && bridgeAction == BridgeCallAction.OpenInOtherApp -> RoomCallState.OpenInOtherApp
+            isAvailable.not() -> RoomCallState.Unavailable
+            roomInfo.hasRoomCall -> RoomCallState.OnGoing(
+                canJoinCall = canJoinCall,
+                isUserInTheCall = isUserInTheCall,
+                isUserLocallyInTheCall = isUserLocallyInTheCall,
+                isAudioCall = roomInfo.activeCallIntentConsensus.isAudio(),
+            )
+            else -> {
+                val isEmptyDm = roomInfo.isDm && roomInfo.joinedMembersCount <= 1
+                RoomCallState.StandBy(
+                    canStartCall = canJoinCall && !isEmptyDm,
+                    isDM = roomInfo.isDm
+                )
             }
         }
-        return callState
     }
 }
 

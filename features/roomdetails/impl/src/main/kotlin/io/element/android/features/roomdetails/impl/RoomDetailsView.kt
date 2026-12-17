@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roomcall.api.hasPermissionToJoin
 import io.element.android.features.userprofile.api.UserProfileState
 import io.element.android.features.userprofile.api.UserProfileVerificationState
@@ -126,6 +127,7 @@ fun RoomDetailsView(
     onProfileClick: (UserId) -> Unit,
     onReportRoomClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenInOtherAppClick: () -> Unit = {},
     leaveRoomView: @Composable () -> Unit,
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
@@ -193,6 +195,7 @@ fun RoomDetailsView(
                 onShareRoom = onShareRoom,
                 onInvitePeople = invitePeople,
                 onCall = onJoinCallClick,
+                onOpenInOtherAppClick = onOpenInOtherAppClick,
             )
             Spacer(Modifier.height(12.dp))
 
@@ -409,6 +412,7 @@ private fun MainActionsSection(
     onShareRoom: () -> Unit,
     onInvitePeople: () -> Unit,
     onCall: (callIntent: CallIntent) -> Unit,
+    onOpenInOtherAppClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -435,7 +439,13 @@ private fun MainActionsSection(
                 )
             }
         }
-        if (state.roomCallState.hasPermissionToJoin()) {
+        if (state.roomCallState == RoomCallState.OpenInOtherApp) {
+            MainActionButton(
+                title = stringResource(CommonStrings.action_open_in_other_app),
+                imageVector = CompoundIcons.ArrowUpRight(),
+                onClick = onOpenInOtherAppClick,
+            )
+        } else if (state.roomCallState.hasPermissionToJoin()) {
             // TODO Improve the view depending on all the cases here?
             if (state.roomType is RoomDetailsType.Dm) {
                 // As per design, only show voice call in DM
