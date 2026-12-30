@@ -36,7 +36,7 @@ class FakeDynamicRoomList(
         updateFilterLambda(filter)
     }
 
-    override suspend fun rebuildSummaries() {
+    override suspend fun rebuildSummaries(shouldRebuild: (RoomSummary) -> Boolean) {
         rebuildSummariesLambda()
     }
 }

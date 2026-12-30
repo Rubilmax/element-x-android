@@ -12,6 +12,8 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,6 +31,7 @@ class RoomSummaryListProcessor(
     private val coroutineContext: CoroutineContext,
     private val roomSummaryFactory: RoomSummaryFactory,
     private val analyticsService: AnalyticsService,
+    private val favoriteOverrides: StateFlow<Map<RoomId, Boolean>> = MutableStateFlow(emptyMap()),
 ) {
     private val mutex = Mutex()
 
@@ -41,13 +44,22 @@ class RoomSummaryListProcessor(
         }
     }
 
-    suspend fun rebuildRoomSummaries() {
+    suspend fun rebuildRoomSummaries(shouldRebuild: (RoomSummary) -> Boolean = { true }) {
         updateRoomSummaries(emptyList()) {
             forEachIndexed { i, summary ->
-                val result = buildRoomSummaryForIdentifier(summary.roomId)
-                if (result != null) {
-                    this[i] = result
+                if (shouldRebuild(summary.withFavoriteOverride(favoriteOverrides.value))) {
+                    buildRoomSummaryForIdentifier(summary.roomId)?.let { this[i] = it }
                 }
+            }
+        }
+    }
+
+    internal suspend fun refreshFavorites() {
+        mutex.withLock {
+            val current = roomSummaries.replayCache.lastOrNull() ?: return
+            val favorites = favoriteOverrides.value
+            if (current.any { favorites[it.roomId]?.let { favorite -> favorite != it.info.isFavorite } == true }) {
+                roomSummaries.emit(current.map { it.withFavoriteOverride(favorites) })
             }
         }
     }
@@ -101,7 +113,12 @@ class RoomSummaryListProcessor(
     }
 
     private suspend fun buildSummaryForRoomListEntry(entry: Room): RoomSummary {
-        return entry.use { roomSummaryFactory.create(room = it) }
+        return entry.use { roomSummaryFactory.create(room = it) }.withFavoriteOverride(favoriteOverrides.value)
+    }
+
+    private fun RoomSummary.withFavoriteOverride(favorites: Map<RoomId, Boolean>): RoomSummary {
+        val favorite = favorites[roomId] ?: return this
+        return if (favorite != info.isFavorite) copy(info = info.copy(isFavorite = favorite)) else this
     }
 
     private suspend fun buildRoomSummaryForIdentifier(roomId: RoomId): RoomSummary? {

@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -19,6 +20,7 @@ import io.element.android.services.analytics.api.finishLongRunningTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -31,6 +33,7 @@ import org.matrix.rustcomponents.sdk.RoomList as InnerRoomList
 internal class RoomListFactory(
     private val innerRoomListService: RoomListService,
     private val analyticsService: AnalyticsService,
+    private val favoriteOverrides: StateFlow<Map<RoomId, Boolean>> = MutableStateFlow(emptyMap()),
 ) {
     private val roomSummaryFactory: RoomSummaryFactory = RoomSummaryFactory()
 
@@ -46,7 +49,14 @@ internal class RoomListFactory(
     ): DynamicRoomList {
         val loadingStateFlow: MutableStateFlow<RoomList.LoadingState> = MutableStateFlow(RoomList.LoadingState.NotLoaded)
         val summariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
-        val processor = RoomSummaryListProcessor(summariesFlow, innerRoomListService, coroutineContext, roomSummaryFactory, analyticsService)
+        val processor = RoomSummaryListProcessor(
+            roomSummaries = summariesFlow,
+            roomListService = innerRoomListService,
+            coroutineContext = coroutineContext,
+            roomSummaryFactory = roomSummaryFactory,
+            analyticsService = analyticsService,
+            favoriteOverrides = favoriteOverrides,
+        )
         var innerRoomList: InnerRoomList? = null
         val dynamicRoomList = RustDynamicRoomList(
             summaries = summariesFlow,
@@ -59,6 +69,10 @@ internal class RoomListFactory(
         val firstRoomsTransaction = analyticsService.startTransaction("Load first set of rooms", "innerRoomList.entriesFlow")
 
         coroutineScope.launch(coroutineContext) {
+            favoriteOverrides
+                .onEach { processor.refreshFavorites() }
+                .launchIn(this)
+
             innerRoomList = innerProvider()
             innerRoomList.let { innerRoomList ->
                 innerRoomList.entriesFlow(

@@ -59,8 +59,8 @@ internal class RustDynamicRoomList(
         }
     }
 
-    override suspend fun rebuildSummaries() {
-        processor.rebuildRoomSummaries()
+    override suspend fun rebuildSummaries(shouldRebuild: (RoomSummary) -> Boolean) {
+        processor.rebuildRoomSummaries(shouldRebuild)
     }
 
     override suspend fun updateFilter(filter: RoomListFilter) {

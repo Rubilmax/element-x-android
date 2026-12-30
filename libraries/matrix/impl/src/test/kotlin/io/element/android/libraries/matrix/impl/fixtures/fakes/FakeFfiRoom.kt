@@ -37,6 +37,7 @@ class FakeFfiRoom(
     // Required to use subscribeToRoomInfoUpdates, typically the `backgroundScope` of the test.
     private val testScope: CoroutineScope? = null,
     private val getActiveHumanMemberIds: suspend () -> List<String> = { lambdaError() },
+    private val setIsFavouriteLambda: (Boolean) -> Unit = { lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -56,6 +57,10 @@ class FakeFfiRoom(
 
     override suspend fun roomInfo(): RoomInfo {
         return roomInfo
+    }
+
+    override suspend fun setIsFavourite(isFavourite: Boolean, tagOrder: Double?) {
+        setIsFavouriteLambda(isFavourite)
     }
 
     override fun activeMembersCount(): ULong {

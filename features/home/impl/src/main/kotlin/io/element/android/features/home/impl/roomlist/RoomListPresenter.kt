@@ -10,7 +10,6 @@ package io.element.android.features.home.impl.roomlist
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -23,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
@@ -31,12 +29,10 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFilterCounts
 import io.element.android.features.home.impl.filters.RoomListFiltersState
-import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
-import io.element.android.features.home.impl.spacefilters.into
 import io.element.android.features.home.impl.spacefilters.selectedFilter
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent.AcceptInvite
@@ -55,7 +51,6 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
-import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -65,14 +60,10 @@ import io.element.android.services.analyticsproviders.api.trackers.captureIntera
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 @Inject
@@ -130,8 +121,21 @@ class RoomListPresenter(
         // Avatar indicator
         val hideInvitesAvatar by client.rememberHideInvitesAvatar()
 
-        val contextMenu = remember { mutableStateOf<RoomListState.ContextMenu>(RoomListState.ContextMenu.Hidden) }
+        var contextMenu by remember { mutableStateOf<RoomListState.ContextMenu>(RoomListState.ContextMenu.Hidden) }
         val declineInviteMenu = remember { mutableStateOf<RoomListState.DeclineInviteMenu>(RoomListState.DeclineInviteMenu.Hidden) }
+
+        val contextMenuRoomId = (contextMenu as? RoomListState.ContextMenu.Shown)?.roomId
+        LaunchedEffect(contextMenuRoomId) {
+            val roomId = contextMenuRoomId ?: return@LaunchedEffect
+            client.getRoom(roomId)?.use { room ->
+                room.roomInfoFlow.map { it.isFavorite }.distinctUntilChanged().collect { isFavorite ->
+                    val menu = contextMenu as? RoomListState.ContextMenu.Shown
+                    if (menu?.roomId == roomId) {
+                        contextMenu = menu.copy(isFavorite = isFavorite)
+                    }
+                }
+            }
+        }
 
         val showAllActivity by produceState(initialValue = false) {
             featureFlagService.isFeatureEnabledFlow(ShowAllActivityInRoomListFeature).collect { value = it }
@@ -152,10 +156,19 @@ class RoomListPresenter(
                 }
                 RoomListEvent.ToggleSearchResults -> searchState.eventSink(RoomListSearchEvent.ToggleSearchVisibility)
                 is RoomListEvent.ShowContextMenu -> {
-                    coroutineScope.showContextMenu(event, contextMenu)
+                    val summary = event.roomSummary
+                    val openMenu = contextMenu as? RoomListState.ContextMenu.Shown
+                    contextMenu = RoomListState.ContextMenu.Shown(
+                        roomId = summary.roomId,
+                        roomName = summary.name,
+                        badge = summary.avatarData.badge,
+                        isDm = summary.isDm,
+                        isFavorite = openMenu?.takeIf { it.roomId == summary.roomId }?.isFavorite ?: summary.isFavorite,
+                        hasNewContent = summary.hasNewContent,
+                    )
                 }
                 is RoomListEvent.HideContextMenu -> {
-                    contextMenu.value = RoomListState.ContextMenu.Hidden
+                    contextMenu = RoomListState.ContextMenu.Hidden
                 }
                 is RoomListEvent.LeaveRoom -> {
                     leaveRoomState.eventSink(LeaveRoomEvent.LeaveRoom(event.roomId, needsConfirmation = event.needsConfirmation))
@@ -179,10 +192,7 @@ class RoomListPresenter(
         }
 
         LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter()) {
-            val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
-            val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
-            val allFilters = RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter))
-            roomListDataSource.updateFilter(allFilters)
+            roomListDataSource.updateFilter(filtersState.selectedFilters(), spaceFiltersState.selectedFilter())
         }
 
         val canReportRoom by produceState(false) { value = client.canReportRoom() }
@@ -200,7 +210,7 @@ class RoomListPresenter(
         val filterCounts = collectFilterCounts(filtersState, spaceFiltersState)
 
         return RoomListState(
-            contextMenu = contextMenu.value,
+            contextMenu = contextMenu,
             declineInviteMenu = declineInviteMenu.value,
             leaveRoomState = leaveRoomState,
             filtersState = filtersState.copy(roomCounts = filterCounts.chips),
@@ -312,37 +322,6 @@ class RoomListPresenter(
                     observeReadReceipts = client.roomListService::observeReadReceipts,
                 )
             }
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun CoroutineScope.showContextMenu(event: RoomListEvent.ShowContextMenu, contextMenuState: MutableState<RoomListState.ContextMenu>) = launch {
-        val initialState = RoomListState.ContextMenu.Shown(
-            roomId = event.roomSummary.roomId,
-            roomName = event.roomSummary.name,
-            badge = event.roomSummary.avatarData.badge,
-            isDm = event.roomSummary.isDm,
-            isFavorite = event.roomSummary.isFavorite,
-            hasNewContent = event.roomSummary.hasNewContent,
-        )
-        contextMenuState.value = initialState
-
-        client.getRoom(event.roomSummary.roomId)?.use { room ->
-
-            val isShowingContextMenuFlow = snapshotFlow { contextMenuState.value is RoomListState.ContextMenu.Shown }
-                .distinctUntilChanged()
-
-            val isFavoriteFlow = room.roomInfoFlow
-                .map { it.isFavorite }
-                .distinctUntilChanged()
-
-            isFavoriteFlow
-                .onEach { isFavorite ->
-                    contextMenuState.value = initialState.copy(isFavorite = isFavorite)
-                }
-                .flatMapLatest { isShowingContextMenuFlow }
-                .takeWhile { isShowingContextMenu -> isShowingContextMenu }
-                .collect()
         }
     }
 

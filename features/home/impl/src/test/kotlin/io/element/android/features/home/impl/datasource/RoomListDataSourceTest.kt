@@ -11,10 +11,11 @@ package io.element.android.features.home.impl.datasource
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.impl.FakeDateTimeObserver
+import io.element.android.features.home.impl.filters.RoomListFilter
+import io.element.android.features.home.impl.spacefilters.aSpaceServiceFilter
 import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
@@ -31,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
+import io.element.android.libraries.matrix.api.roomlist.RoomListFilter as MatrixRoomListFilter
 
 class RoomListDataSourceTest {
     @Test
@@ -64,42 +66,89 @@ class RoomListDataSourceTest {
     fun `switching filters pins only matching favorites including older rooms`() = runTest {
         val recentRoom = aRoomSummary(roomId = A_ROOM_ID, numUnreadNotifications = 1)
         val recentFavorite = aRoomSummary(roomId = A_ROOM_ID_2, isFavorite = true, numUnreadNotifications = 1)
-        val unreadFavorite = aRoomSummary(roomId = A_ROOM_ID_3, isFavorite = true, numUnreadNotifications = 1)
+        val olderUnreadRoom = aRoomSummary(roomId = A_ROOM_ID_3, numUnreadNotifications = 1)
         val spaceFavorite = aRoomSummary(roomId = A_ROOM_ID_4, isFavorite = true)
-        val unreadFilter = RoomListFilter.all(RoomListFilter.Unread)
-        val spaceFilter = RoomListFilter.all(RoomListFilter.Identifiers(listOf(A_ROOM_ID, A_ROOM_ID_2, A_ROOM_ID_4)))
+        val space = aSpaceServiceFilter(descendants = listOf(A_ROOM_ID, A_ROOM_ID_2, A_ROOM_ID_4))
         val loadedPage = listOf(recentRoom, recentFavorite)
         val roomList = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage))
-        val unreadFavorites = FakeDynamicRoomList()
-        val roomListsByFilter = mapOf(
-            RoomListFilter.all() to roomList,
-            RoomListFilter.all(unreadFilter, RoomListFilter.Favorite) to unreadFavorites,
-            RoomListFilter.all(spaceFilter, RoomListFilter.Favorite) to
-                FakeDynamicRoomList(summaries = MutableStateFlow(listOf(recentFavorite, spaceFavorite))),
-        )
+        val allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage + listOf(olderUnreadRoom, spaceFavorite)))
         val roomListDataSource = createRoomListDataSource(
             roomListService = FakeRoomListService(
-                allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage + listOf(unreadFavorite, spaceFavorite))),
-                createRoomListWithFilterLambda = { _, filter -> roomListsByFilter.getValue(filter) },
+                allRooms = allRooms,
+                createRoomListLambda = { roomList },
             )
         )
 
         roomListDataSource.roomSummariesFlow.test {
             roomListDataSource.launchIn(backgroundScope)
-            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_3, A_ROOM_ID_4, A_ROOM_ID).inOrder()
-
-            roomListDataSource.updateFilter(unreadFilter)
-            assertThat(roomList.currentFilter.value).isEqualTo(unreadFilter)
-            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID).inOrder()
-
-            unreadFavorites.summaries.value = listOf(recentFavorite, unreadFavorite)
-            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_3, A_ROOM_ID).inOrder()
-
-            roomListDataSource.updateFilter(spaceFilter)
             assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_4, A_ROOM_ID).inOrder()
 
-            roomListDataSource.updateFilter(RoomListFilter.all())
+            roomListDataSource.updateFilter(listOf(RoomListFilter.Unread), spaceFilter = null)
+            assertThat(roomList.currentFilter.value).isEqualTo(MatrixRoomListFilter.all(MatrixRoomListFilter.Unread))
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID).inOrder()
+
+            val olderUnreadFavorite = olderUnreadRoom.copy(info = olderUnreadRoom.info.copy(isFavorite = true))
+            allRooms.summaries.value = loadedPage + listOf(olderUnreadFavorite, spaceFavorite)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_3, A_ROOM_ID).inOrder()
+
+            roomListDataSource.updateFilter(emptyList(), spaceFilter = space)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_4, A_ROOM_ID).inOrder()
+
+            roomListDataSource.updateFilter(emptyList(), spaceFilter = null)
             assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID_3, A_ROOM_ID_4, A_ROOM_ID).inOrder()
+        }
+    }
+
+    @Test
+    fun `a pending SDK filter reset cannot show rooms outside the selected filter`() = runTest {
+        val readRoom = aRoomSummary(roomId = A_ROOM_ID)
+        val unreadRoom = aRoomSummary(roomId = A_ROOM_ID_2, numUnreadNotifications = 1)
+        val readFavorite = aRoomSummary(roomId = A_ROOM_ID_3, isFavorite = true)
+        val summaries = listOf(readRoom, unreadRoom, readFavorite)
+        val roomList = FakeDynamicRoomList(summaries = MutableStateFlow(summaries))
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(createRoomListLambda = { roomList }),
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_3, A_ROOM_ID, A_ROOM_ID_2).inOrder()
+
+            // The fake records the SDK filter request without sending a filtered page.
+            roomListDataSource.updateFilter(listOf(RoomListFilter.Unread), spaceFilter = null)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2)
+        }
+    }
+
+    @Test
+    fun `favorites filter and pinned order react to favorite changes without a paginated list update`() = runTest {
+        val recentRoom = aRoomSummary(roomId = A_ROOM_ID)
+        val room = aRoomSummary(roomId = A_ROOM_ID_2)
+        val favorite = room.copy(info = room.info.copy(isFavorite = true))
+        val loadedPage = listOf(recentRoom, room)
+        val allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage))
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(
+                createRoomListLambda = { FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage)) },
+                allRooms = allRooms,
+            ),
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID, A_ROOM_ID_2).inOrder()
+
+            allRooms.summaries.value = listOf(recentRoom, favorite)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2, A_ROOM_ID).inOrder()
+
+            roomListDataSource.updateFilter(listOf(RoomListFilter.Favourites), spaceFilter = null)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID_2)
+
+            allRooms.summaries.value = loadedPage
+            assertThat(awaitItem()).isEmpty()
+
+            roomListDataSource.updateFilter(emptyList(), spaceFilter = null)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(A_ROOM_ID, A_ROOM_ID_2).inOrder()
         }
     }
 

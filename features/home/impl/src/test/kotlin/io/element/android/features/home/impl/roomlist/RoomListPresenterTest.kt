@@ -286,6 +286,9 @@ class RoomListPresenterTest {
                         )
                     )
             }
+
+            initialState.eventSink(RoomListEvent.ShowContextMenu(summary))
+            expectNoEvents()
         }
     }
 

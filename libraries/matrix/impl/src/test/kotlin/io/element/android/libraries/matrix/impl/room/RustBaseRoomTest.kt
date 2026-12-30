@@ -27,6 +27,8 @@ import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.TestScope
@@ -35,6 +37,30 @@ import org.junit.Test
 import uniffi.matrix_sdk.RoomMemberRole
 
 class RustBaseRoomTest {
+    @Test
+    fun `a favorite write updates another handle for the same room before SDK sync`() = runTest {
+        var writtenFavorite: Boolean? = null
+        val favorites = RoomFavorites(backgroundScope, readFavorite = { null }) { _, _ -> null }
+        val writer = createRustBaseRoom(
+            innerRoom = FakeFfiRoom(setIsFavouriteLambda = { writtenFavorite = it }),
+            roomFavorites = favorites,
+        )
+        val observer = createRustBaseRoom(
+            innerRoom = FakeFfiRoom(testScope = backgroundScope),
+            roomFavorites = favorites,
+        )
+
+        observer.roomInfoFlow.map { it.isFavorite }.distinctUntilChanged().test {
+            assertThat(awaitItem()).isFalse()
+            writer.setIsFavorite(true).getOrThrow()
+            assertThat(writtenFavorite).isTrue()
+            assertThat(awaitItem()).isTrue()
+            writer.setIsFavorite(false).getOrThrow()
+            assertThat(writtenFavorite).isFalse()
+            assertThat(awaitItem()).isFalse()
+        }
+    }
+
     @Test
     fun `RustBaseRoom should cancel the room coroutine scope when it is destroyed`() = runTest {
         val rustBaseRoom = createRustBaseRoom()
@@ -162,6 +188,7 @@ class RustBaseRoomTest {
         initialRoomInfo: RoomInfo = aRoomInfo(),
         innerRoom: FakeFfiRoom = FakeFfiRoom(),
         roomMembershipObserver: RoomMembershipObserver = RoomMembershipObserver(),
+        roomFavorites: RoomFavorites = RoomFavorites(backgroundScope, readFavorite = { null }) { _, _ -> null },
     ): RustBaseRoom {
         val dispatchers = testCoroutineDispatchers()
         return RustBaseRoom(
@@ -177,6 +204,7 @@ class RustBaseRoomTest {
             sessionCoroutineScope = backgroundScope,
             roomInfoMapper = RoomInfoMapper(),
             initialRoomInfo = initialRoomInfo,
+            roomFavorites = roomFavorites,
         )
     }
 }

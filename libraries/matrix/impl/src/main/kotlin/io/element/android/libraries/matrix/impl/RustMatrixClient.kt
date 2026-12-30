@@ -73,6 +73,7 @@ import io.element.android.libraries.matrix.impl.pushers.RustPushersService
 import io.element.android.libraries.matrix.impl.room.GetRoomResult
 import io.element.android.libraries.matrix.impl.room.NotJoinedRustRoom
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
+import io.element.android.libraries.matrix.impl.room.RoomFavorites
 import io.element.android.libraries.matrix.impl.room.RoomInfoMapper
 import io.element.android.libraries.matrix.impl.room.RoomSyncSubscriber
 import io.element.android.libraries.matrix.impl.room.RustBridgeInfoFetcher
@@ -94,6 +95,7 @@ import io.element.android.libraries.matrix.impl.sync.RustSyncService
 import io.element.android.libraries.matrix.impl.user.UserSearchResultMapper
 import io.element.android.libraries.matrix.impl.user.into
 import io.element.android.libraries.matrix.impl.user.map
+import io.element.android.libraries.matrix.impl.util.RustHomeserverHttpClient
 import io.element.android.libraries.matrix.impl.util.cancelAndDestroy
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import io.element.android.libraries.matrix.impl.verification.RustSessionVerificationService
@@ -130,6 +132,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.matrix.rustcomponents.sdk.BeaconInfoListener
 import org.matrix.rustcomponents.sdk.BeaconInfoUpdate
 import org.matrix.rustcomponents.sdk.Client
@@ -139,13 +143,17 @@ import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.NotificationProcessSetup
 import org.matrix.rustcomponents.sdk.PowerLevels
 import org.matrix.rustcomponents.sdk.ProfileListener
+import org.matrix.rustcomponents.sdk.RoomAccountDataEvent
+import org.matrix.rustcomponents.sdk.RoomAccountDataListener
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.SendQueueRoomErrorListener
+import org.matrix.rustcomponents.sdk.TagName
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.TotalUnreadNotificationsListener
 import org.matrix.rustcomponents.sdk.UserProfile
 import org.matrix.rustcomponents.sdk.use
 import timber.log.Timber
+import uniffi.ruma_events.RoomAccountDataEventType
 import java.io.File
 import java.util.Optional
 import java.util.concurrent.atomic.AtomicBoolean
@@ -200,7 +208,8 @@ class RustMatrixClient(
     override val homeserverUrl: String = innerClient.homeserver()
     override val sessionCoroutineScope = appCoroutineScope.childScope(dispatchers.main, "Session-$sessionId")
     private val sessionDispatcher = dispatchers.io.limitedParallelism(64)
-    private val bridgeInfoFetcher = RustBridgeInfoFetcher(innerClient, sessionDispatcher)
+    private val homeserverHttpClient = RustHomeserverHttpClient(innerClient, sessionDispatcher)
+    private val bridgeInfoFetcher = RustBridgeInfoFetcher(homeserverHttpClient)
 
     private val innerRoomListService = innerSyncService.roomListService()
 
@@ -241,6 +250,29 @@ class RustMatrixClient(
 
     private val roomSyncSubscriber: RoomSyncSubscriber = RoomSyncSubscriber(innerRoomListService, dispatchers)
 
+    private val roomFavorites = RoomFavorites(sessionCoroutineScope, ::readFavoriteFromServer) { roomId, onFavoriteChanged ->
+        runCatchingExceptions {
+            val handle = innerClient.observeRoomAccountDataEvent(
+                roomId = roomId.value,
+                eventType = RoomAccountDataEventType.Tag,
+                listener = object : RoomAccountDataListener {
+                    override fun onChange(event: RoomAccountDataEvent, roomId: String) {
+                        if (event is RoomAccountDataEvent.Tag) {
+                            onFavoriteChanged(event.tags.keys.any { it === TagName.Favorite })
+                        }
+                    }
+                },
+            )
+            AutoCloseable { handle.cancelAndDestroy() }
+        }.onFailure { Timber.w(it, "Failed to observe favorite tags for %s", roomId) }.getOrNull()
+    }
+
+    private suspend fun readFavoriteFromServer(roomId: RoomId): Boolean? =
+        homeserverHttpClient.get("user", sessionId.value, "rooms", roomId.value, "tags") { body ->
+            val response = Json.parseToJsonElement(body.string()) as? JsonObject
+            (response?.get("tags") as? JsonObject)?.containsKey("m.favourite")
+        }
+
     override val roomListService: RoomListService = RustRoomListService(
         innerRoomListService = innerRoomListService,
         sessionCoroutineScope = sessionCoroutineScope,
@@ -248,6 +280,7 @@ class RustMatrixClient(
         roomListFactory = RoomListFactory(
             innerRoomListService = innerRoomListService,
             analyticsService = analyticsService,
+            favoriteOverrides = roomFavorites.overrides,
         ),
         roomSyncSubscriber = roomSyncSubscriber,
     )
@@ -294,6 +327,7 @@ class RustMatrixClient(
         roomInfoMapper = roomInfoMapper,
         featureFlagService = featureFlagService,
         analyticsService = analyticsService,
+        roomFavorites = roomFavorites,
     )
 
     override val matrixMediaLoader: MatrixMediaLoader = RustMediaLoader(

@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -59,7 +61,7 @@ import timber.log.Timber
 import uniffi.matrix_sdk_base.EncryptionState
 import org.matrix.rustcomponents.sdk.Room as InnerRoom
 
-class RustBaseRoom(
+class RustBaseRoom internal constructor(
     override val sessionId: SessionId,
     internal val deviceId: DeviceId,
     internal val innerRoom: InnerRoom,
@@ -69,6 +71,7 @@ class RustBaseRoom(
     sessionCoroutineScope: CoroutineScope,
     roomInfoMapper: RoomInfoMapper,
     initialRoomInfo: RoomInfo,
+    private val roomFavorites: RoomFavorites,
 ) : BaseRoom {
     override val roomId = RoomId(innerRoom.id())
 
@@ -86,7 +89,17 @@ class RustBaseRoom(
 
     override val roomInfoFlow: StateFlow<RoomInfo> = innerRoom.roomInfoUpdates(coroutineDispatchers)
         .map { roomInfoMapper.map(it, innerRoom) }
-        .stateIn(roomCoroutineScope + coroutineDispatchers.io, started = SharingStarted.Lazily, initialValue = initialRoomInfo)
+        .combine(roomFavorites.overrides.map { it[roomId] }.distinctUntilChanged()) { info, favorite ->
+            info.withFavoriteOverride(favorite)
+        }
+        .stateIn(
+            roomCoroutineScope + coroutineDispatchers.io,
+            started = SharingStarted.Lazily,
+            initialValue = initialRoomInfo.withFavoriteOverride(roomFavorites.overrides.value[roomId]),
+        )
+
+    private fun RoomInfo.withFavoriteOverride(favorite: Boolean?): RoomInfo =
+        if (favorite != null && favorite != isFavorite) copy(isFavorite = favorite) else this
 
     override val powerLevelsUpdates: Flow<Unit> = mxCallbackFlow {
         innerRoom.subscribeToStateEvents(
@@ -221,7 +234,9 @@ class RustBaseRoom(
 
     override suspend fun setIsFavorite(isFavorite: Boolean): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            innerRoom.setIsFavourite(isFavorite, null)
+            roomFavorites.setFavorite(roomId, isFavorite) {
+                innerRoom.setIsFavourite(isFavorite, null)
+            }
         }
     }
 

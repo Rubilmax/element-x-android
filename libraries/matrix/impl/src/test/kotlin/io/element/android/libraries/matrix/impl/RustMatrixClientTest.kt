@@ -55,6 +55,8 @@ import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -69,9 +71,13 @@ import org.matrix.rustcomponents.sdk.ClientDelegate
 import org.matrix.rustcomponents.sdk.CreateRoomParameters
 import org.matrix.rustcomponents.sdk.IgnoredUsersListener
 import org.matrix.rustcomponents.sdk.MediaSource
+import org.matrix.rustcomponents.sdk.RoomAccountDataEvent
+import org.matrix.rustcomponents.sdk.RoomAccountDataListener
 import org.matrix.rustcomponents.sdk.RoomHistoryVisibility
 import org.matrix.rustcomponents.sdk.StoreSizes
 import org.matrix.rustcomponents.sdk.SyncService
+import org.matrix.rustcomponents.sdk.TagInfo
+import org.matrix.rustcomponents.sdk.TagName
 import java.io.File
 
 private const val AN_ACCOUNT_DATA_EVENT_TYPE = "org.example.custom"
@@ -123,6 +129,48 @@ class RustMatrixClientTest {
             assertThat(server.requestCount).isEqualTo(1)
             assertThat(client.getBridgeUserIdentifiers(A_USER_ID_2)).isEmpty()
             assertThat(client.getRoomBridges(roomInfo)).isNull()
+            client.destroy()
+        }
+    }
+
+    @Test
+    fun `conflicting tag update reads the current favorite from the session homeserver`() = runTest {
+        MockWebServer().use { server ->
+            val session = aRustSession()
+            lateinit var tagListener: RoomAccountDataListener
+            val client = createRustMatrixClient(
+                client = FakeFfiClient(
+                    homeserver = server.url("/matrix/").toString(),
+                    session = session,
+                    observeTagsResult = { tagListener = it },
+                ),
+                innerSyncService = FakeFfiSyncService(FakeFfiRoomListService(getRoom = {
+                    FakeFfiRoom(testScope = backgroundScope, setIsFavouriteLambda = {})
+                })),
+            )
+            server.enqueue(MockResponse().setBody("""{"tags":{}}"""))
+            server.enqueue(MockResponse().setBody("""{"tags":{"m.favourite":{}}}"""))
+
+            checkNotNull(client.getRoom(A_ROOM_ID)).use { room ->
+                room.roomInfoFlow.map { it.isFavorite }.distinctUntilChanged().test {
+                    assertThat(awaitItem()).isFalse()
+                    room.setIsFavorite(true).getOrThrow()
+                    assertThat(awaitItem()).isTrue()
+                    assertThat(server.requestCount).isEqualTo(0)
+
+                    tagListener.onChange(RoomAccountDataEvent.Tag(emptyMap()), A_ROOM_ID.value)
+                    assertThat(awaitItem()).isFalse()
+
+                    val favoriteTag = RoomAccountDataEvent.Tag(mapOf(TagName.Favorite to TagInfo(order = null)))
+                    tagListener.onChange(favoriteTag, A_ROOM_ID.value)
+                    assertThat(awaitItem()).isTrue()
+                }
+            }
+
+            val request = server.takeRequest()
+            assertThat(request.requestUrl?.pathSegments)
+                .containsExactly("matrix", "_matrix", "client", "v3", "user", A_USER_ID.value, "rooms", A_ROOM_ID.value, "tags").inOrder()
+            assertThat(request.getHeader("Authorization")).isEqualTo("Bearer ${session.accessToken}")
             client.destroy()
         }
     }

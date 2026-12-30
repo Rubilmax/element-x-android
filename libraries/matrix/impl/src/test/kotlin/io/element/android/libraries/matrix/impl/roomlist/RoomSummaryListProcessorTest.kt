@@ -31,6 +31,46 @@ class RoomSummaryListProcessorTest {
     private val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
 
     @Test
+    fun `favorite update patches the cached room and survives a stale SDK diff`() = runTest {
+        val untouched = aRoomSummary(roomId = A_ROOM_ID_2)
+        summaries.value = listOf(aRoomSummary(), untouched)
+        val favoriteOverrides = MutableStateFlow(mapOf(A_ROOM_ID to true))
+        val processor = createProcessor(favoriteOverrides = favoriteOverrides)
+
+        processor.refreshFavorites()
+        assertThat(summaries.value.first().info.isFavorite).isTrue()
+        assertThat(summaries.value.last()).isSameInstanceAs(untouched)
+
+        processor.postUpdate(listOf(RoomListEntriesUpdate.Set(0u, aRustRoom())))
+        assertThat(summaries.value.first().info.isFavorite).isTrue()
+
+        favoriteOverrides.value = mapOf(A_ROOM_ID to false)
+        processor.refreshFavorites()
+        assertThat(summaries.value.first().info.isFavorite).isFalse()
+        assertThat(summaries.value.last()).isSameInstanceAs(untouched)
+    }
+
+    @Test
+    fun `rebuilding favorites fetches only favorite rooms`() = runTest {
+        val untouched = aRoomSummary(roomId = A_ROOM_ID_2)
+        val requestedRooms = mutableListOf<String>()
+        summaries.value = listOf(aRoomSummary(), untouched)
+        val processor = createProcessor(
+            favoriteOverrides = MutableStateFlow(mapOf(A_ROOM_ID to true)),
+            roomListService = FakeFfiRoomListService(getRoom = {
+                requestedRooms.add(it)
+                aRustRoom(RoomId(it))
+            }),
+        )
+
+        processor.rebuildRoomSummaries { it.info.isFavorite }
+
+        assertThat(requestedRooms).containsExactly(A_ROOM_ID.value)
+        assertThat(summaries.value.first().info.isFavorite).isTrue()
+        assertThat(summaries.value.last()).isSameInstanceAs(untouched)
+    }
+
+    @Test
     fun `Append adds new entries at the end of the list`() = runTest {
         summaries.value = listOf(aRoomSummary())
         val processor = createProcessor()
@@ -230,11 +270,14 @@ class RoomSummaryListProcessorTest {
 
     private fun TestScope.createProcessor(
         analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
+        favoriteOverrides: MutableStateFlow<Map<RoomId, Boolean>> = MutableStateFlow(emptyMap()),
+        roomListService: FakeFfiRoomListService = FakeFfiRoomListService(),
     ) = RoomSummaryListProcessor(
         summaries,
-        FakeFfiRoomListService(),
+        roomListService,
         coroutineContext = StandardTestDispatcher(testScheduler),
         roomSummaryFactory = RoomSummaryFactory(),
         analyticsService = analyticsService,
+        favoriteOverrides = favoriteOverrides,
     )
 }

@@ -47,7 +47,7 @@ import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 import java.util.concurrent.atomic.AtomicBoolean
 import org.matrix.rustcomponents.sdk.RoomListService as InnerRoomListService
 
-class RustRoomFactory(
+class RustRoomFactory internal constructor(
     private val sessionId: SessionId,
     private val deviceId: DeviceId,
     private val notificationSettingsService: NotificationSettingsService,
@@ -63,6 +63,7 @@ class RustRoomFactory(
     private val roomMembershipObserver: RoomMembershipObserver,
     private val roomInfoMapper: RoomInfoMapper,
     private val analyticsService: AnalyticsService,
+    private val roomFavorites: RoomFavorites,
 ) {
     private val dispatcher = dispatchers.computation.limitedParallelism(1)
     private val mutex = Mutex()
@@ -98,6 +99,7 @@ class RustRoomFactory(
         roomInfoMapper = roomInfoMapper,
         initialRoomInfo = roomInfoMapper.map(roomInfo, sdkRoom),
         sessionCoroutineScope = sessionCoroutineScope,
+        roomFavorites = roomFavorites,
     )
 
     suspend fun getJoinedRoomOrPreview(roomId: RoomId, serverNames: List<String>): GetRoomResult? = withContext(dispatcher) {

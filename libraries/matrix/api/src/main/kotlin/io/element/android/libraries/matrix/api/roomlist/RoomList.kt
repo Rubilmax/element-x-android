@@ -51,10 +51,10 @@ interface RoomList {
     val loadingState: StateFlow<LoadingState>
 
     /**
-     * Force a refresh of the room summaries.
+     * Force a refresh of the room summaries that match [shouldRebuild].
      * Might be useful for some situations where we are not notified of changes.
      */
-    suspend fun rebuildSummaries()
+    suspend fun rebuildSummaries(shouldRebuild: (RoomSummary) -> Boolean = { true })
 }
 
 suspend fun RoomList.awaitLoaded(timeout: Duration = Duration.INFINITE) {

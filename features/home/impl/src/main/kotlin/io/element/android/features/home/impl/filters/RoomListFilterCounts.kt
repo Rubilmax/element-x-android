@@ -53,7 +53,7 @@ internal fun countRoomListFilters(
 }
 
 // Match the predicates used by the SDK filters in RoomListFilter.into().
-private fun RoomListFilter.matches(info: RoomInfo): Boolean = when (this) {
+internal fun RoomListFilter.matches(info: RoomInfo): Boolean = when (this) {
     RoomListFilter.Unread -> info.numUnreadNotifications > 0 || info.isMarkedUnread
     RoomListFilter.People -> info.isDm
     RoomListFilter.Rooms -> !info.isDm
