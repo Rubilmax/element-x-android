@@ -277,6 +277,12 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                     },
                 ),
             ),
+            listOf(
+                aRoomListRoomSummary(
+                    name = "Weekend plans",
+                    latestEvent = LatestEvent.Draft("I can bring lunch if we meet at noon."),
+                ),
+            ),
         ).flatten()
 }
 

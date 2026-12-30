@@ -26,6 +26,7 @@ class InMemorySessionPreferencesStore(
     doesCompressMedia: Boolean = true,
     videoCompressionPreset: VideoCompressionPreset = VideoCompressionPreset.STANDARD,
 ) : SessionPreferencesStore {
+    private val draftTimestamps = MutableStateFlow<Map<RoomId, Long>>(emptyMap())
     private val automaticMediaDownload = MutableStateFlow<Map<RoomId, Boolean>>(emptyMap())
     private val isSharePresenceEnabled = MutableStateFlow(isSharePresenceEnabled)
     private val isSendPublicReadReceiptsEnabled = MutableStateFlow(isSendPublicReadReceiptsEnabled)
@@ -38,6 +39,12 @@ class InMemorySessionPreferencesStore(
     private val reactionCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     var clearCallCount = 0
         private set
+
+    override fun roomDraftTimestamps(): Flow<Map<RoomId, Long>> = draftTimestamps
+
+    override suspend fun setRoomDraftTimestamp(roomId: RoomId, timestamp: Long?) {
+        draftTimestamps.update { if (timestamp == null) it - roomId else it + (roomId to timestamp) }
+    }
 
     override suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean) {
         automaticMediaDownload.update { settings -> roomIds.associateWith { defaultEnabled } + settings }
@@ -122,6 +129,7 @@ class InMemorySessionPreferencesStore(
     }
 
     override suspend fun clear() {
+        draftTimestamps.value = emptyMap()
         clearCallCount++
         automaticMediaDownload.value = emptyMap()
         isSendPublicReadReceiptsEnabled.tryEmit(true)

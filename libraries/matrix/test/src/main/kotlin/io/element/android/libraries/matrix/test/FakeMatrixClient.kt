@@ -187,7 +187,7 @@ class FakeMatrixClient(
     }
     var logoutLambda: (Boolean, Boolean) -> Unit = { _, _ -> }
 
-    override suspend fun getRoom(roomId: RoomId): BaseRoom? {
+    override suspend fun getRoom(roomId: RoomId, waitForSync: Boolean): BaseRoom? {
         return getRoomResults[roomId]
     }
 

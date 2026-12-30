@@ -18,6 +18,8 @@ sealed interface LatestEvent {
 
     data object None : LatestEvent
 
+    data class Draft(val content: String) : LatestEvent
+
     data class Synced(
         val content: CharSequence?,
         val isOwnMessage: Boolean = false,
@@ -35,6 +37,7 @@ sealed interface LatestEvent {
     fun content(): CharSequence? {
         return when (this) {
             is None -> null
+            is Draft -> content
             is Synced -> content
             is Sending -> content
             is Error -> null

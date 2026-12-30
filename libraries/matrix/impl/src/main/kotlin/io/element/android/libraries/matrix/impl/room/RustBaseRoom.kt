@@ -290,7 +290,7 @@ class RustBaseRoom internal constructor(
 
     override suspend fun saveComposerDraft(composerDraft: ComposerDraft, threadRoot: ThreadId?): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            Timber.d("saveComposerDraft: $composerDraft into $roomId for thread root: $threadRoot")
+            Timber.d("saveComposerDraft for $roomId with thread root: $threadRoot")
             innerRoom.saveComposerDraft(composerDraft.into(), threadRoot = threadRoot?.value)
         }
     }

@@ -126,6 +126,7 @@ import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -245,8 +246,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
                 )
 
             assert(updateDraftLambda)
-                .isCalledOnce()
-                .with(value(A_ROOM_ID), value(null), any(), value(true))
+                .isCalledExactly(2)
+                .withSequence(
+                    listOf(value(A_ROOM_ID), value(null), any(), value(true)),
+                    listOf(value(A_ROOM_ID), value(null), value(ComposerDraft(A_MESSAGE, A_MESSAGE, ComposerDraftType.NewMessage)), value(false)),
+                )
         }
     }
 
@@ -286,8 +290,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
                     listOf(value(A_ROOM_ID), value(null), value(true))
                 )
             assert(updateDraftLambda)
-                .isCalledOnce()
-                .with(value(A_ROOM_ID), value(null), any(), value(true))
+                .isCalledExactly(2)
+                .withSequence(
+                    listOf(value(A_ROOM_ID), value(null), any(), value(true)),
+                    listOf(value(A_ROOM_ID), value(null), value(ComposerDraft(A_MESSAGE, A_MESSAGE, ComposerDraftType.NewMessage)), value(false)),
+                )
         }
     }
 
@@ -1627,6 +1634,63 @@ class MessageComposerPresenterTest : RobolectricTest() {
                 .with(value(AN_EVENT_ID))
 
             ensureAllEventsConsumed()
+        }
+    }
+
+    @Test
+    fun `a pause saves newly typed text even while an older draft is loading`() = runTest {
+        val savedDraft = CompletableDeferred<ComposerDraft>()
+        val saveDraftLambda = lambdaRecorder<RoomId, ThreadId?, ComposerDraft?, Boolean, Unit> { _, _, _, _ -> }
+        val fakeDraftService = FakeComposerDraftService().apply { this.saveDraftLambda = saveDraftLambda }
+        val draftService = object : ComposerDraftService by fakeDraftService {
+            override suspend fun loadDraft(roomId: RoomId, threadRoot: ThreadId?, isVolatile: Boolean): ComposerDraft =
+                savedDraft.await()
+        }
+        val presenter = createPresenter(draftService = draftService, isRichTextEditorEnabled = false)
+        presenter.test {
+            val state = awaitFirstItem()
+            state.eventSink(MessageComposerEvent.SaveDraft)
+
+            state.textEditorState.setMarkdown(ANOTHER_MESSAGE)
+            state.eventSink(MessageComposerEvent.SaveDraft)
+            savedDraft.complete(ComposerDraft(A_MESSAGE, null, ComposerDraftType.NewMessage))
+            advanceUntilIdle()
+
+            assert(saveDraftLambda).isCalledOnce().with(
+                value(A_ROOM_ID),
+                value(null),
+                value(ComposerDraft(ANOTHER_MESSAGE, null, ComposerDraftType.NewMessage)),
+                value(false),
+            )
+            assertThat(state.textEditorState.messageMarkdown(FakeMentionLinkBuilder())).isEqualTo(ANOTHER_MESSAGE)
+        }
+    }
+
+    @Test
+    fun `opening an edit while restoring a draft preserves the original message draft`() = runTest {
+        val savedDraft = CompletableDeferred<ComposerDraft>()
+        val saveDraftLambda = lambdaRecorder<RoomId, ThreadId?, ComposerDraft?, Boolean, Unit> { _, _, _, _ -> }
+        val fakeDraftService = FakeComposerDraftService().apply { this.saveDraftLambda = saveDraftLambda }
+        val draftService = object : ComposerDraftService by fakeDraftService {
+            override suspend fun loadDraft(roomId: RoomId, threadRoot: ThreadId?, isVolatile: Boolean): ComposerDraft =
+                savedDraft.await()
+        }
+        val presenter = createPresenter(draftService = draftService, isRichTextEditorEnabled = false)
+        presenter.test {
+            val state = awaitFirstItem()
+            val editMode = MessageComposerMode.Edit(AN_EVENT_ID.toEventOrTransactionId(), ANOTHER_MESSAGE)
+            state.eventSink(MessageComposerEvent.SetMode(editMode))
+            val originalDraft = ComposerDraft(A_MESSAGE, null, ComposerDraftType.NewMessage)
+            savedDraft.complete(originalDraft)
+            val editing = awaitItem()
+            assertThat(editing.mode).isEqualTo(editMode)
+
+            assert(saveDraftLambda).isCalledOnce().with(
+                value(A_ROOM_ID),
+                value(null),
+                value(originalDraft),
+                value(true),
+            )
         }
     }
 

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="action_open_in_other_app">Open in app</string>
+    <string name="screen_roomlist_draft_prefix">Draft:</string>
 </resources>

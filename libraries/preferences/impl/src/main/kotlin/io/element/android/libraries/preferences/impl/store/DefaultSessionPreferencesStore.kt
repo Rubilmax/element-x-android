@@ -26,6 +26,7 @@ import io.element.android.libraries.preferences.api.store.SessionPreferencesStor
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.File
 import kotlin.time.Clock
@@ -40,6 +41,7 @@ class DefaultSessionPreferencesStore(
 ) : SessionPreferencesStore {
     companion object {
         private const val REACTION_ORDER_PREFIX = "reactionOrder:"
+        private const val ROOM_DRAFT_PREFIX = "roomDraft:"
 
         fun storeFile(context: Context, sessionId: SessionId): File {
             val hashedUserId = sessionId.value.hash().take(16)
@@ -67,6 +69,27 @@ class DefaultSessionPreferencesStore(
             )
         ),
     ) { dataStoreFile }
+
+    override fun roomDraftTimestamps(): Flow<Map<RoomId, Long>> = store.data.map { preferences ->
+        buildMap {
+            preferences.asMap().forEach { (key, value) ->
+                if (key.name.startsWith(ROOM_DRAFT_PREFIX) && value is Long) {
+                    put(RoomId(key.name.removePrefix(ROOM_DRAFT_PREFIX)), value)
+                }
+            }
+        }
+    }.distinctUntilChanged()
+
+    override suspend fun setRoomDraftTimestamp(roomId: RoomId, timestamp: Long?) {
+        val key = longPreferencesKey("$ROOM_DRAFT_PREFIX${roomId.value}")
+        store.edit { preferences ->
+            if (timestamp == null) {
+                preferences.remove(key)
+            } else {
+                preferences[key] = timestamp
+            }
+        }
+    }
 
     override suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean) {
         store.edit { preferences ->

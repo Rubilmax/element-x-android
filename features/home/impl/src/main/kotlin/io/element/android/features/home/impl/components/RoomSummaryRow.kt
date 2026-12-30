@@ -38,8 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -344,13 +347,11 @@ private fun MessagePreviewAndIndicatorRow(
                 )
             } else {
                 MessagePreviewIcons(room.latestEvent)
-                val messagePreview = room.latestEvent.content()
-                val annotatedMessagePreview = messagePreview as? AnnotatedString ?: AnnotatedString(text = messagePreview?.toString().orEmpty())
                 Text(
                     modifier = Modifier
                         .weight(1f)
                         .clipToBounds(),
-                    text = annotatedMessagePreview,
+                    text = room.latestEvent.annotatedPreview(),
                     color = ElementTheme.colors.roomListRoomMessage,
                     style = ElementTheme.typography.fontBodyMdRegular,
                     minLines = 2,
@@ -409,13 +410,27 @@ private fun MessagePreviewIndicators(
 }
 
 @Composable
+private fun LatestEvent.annotatedPreview(): AnnotatedString {
+    if (this is LatestEvent.Draft) {
+        val prefix = stringResource(CommonStrings.screen_roomlist_draft_prefix)
+        return buildAnnotatedString {
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(prefix) }
+            append(' ')
+            append(content)
+        }
+    }
+    val preview = content()
+    return preview as? AnnotatedString ?: AnnotatedString(preview?.toString().orEmpty())
+}
+
+@Composable
 private fun MessagePreviewIcons(latestEvent: LatestEvent) {
     when (latestEvent) {
         is LatestEvent.Sending -> MessagePreviewIcon(CompoundIcons.Time(), CommonStrings.common_sending)
         is LatestEvent.Synced -> if (latestEvent.isOwnMessage) {
             MessagePreviewIcon(CompoundIcons.CheckCircle(), CommonStrings.common_sent)
         }
-        LatestEvent.Error, LatestEvent.None -> Unit
+        is LatestEvent.Draft, LatestEvent.Error, LatestEvent.None -> Unit
     }
     MediaSummaryIcons(latestEvent.mediaTypes, modifier = Modifier.padding(top = 2.dp))
 }

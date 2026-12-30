@@ -170,9 +170,10 @@ interface MatrixClient {
      * As with [getJoinedRoom], a new instance is created on each call and must be closed by the caller.
      *
      * @param roomId the id of the room to open.
+     * @param waitForSync whether to retry a missing room after the room list loads.
      * @return the room, or `null` if it is unknown to the client.
      */
-    suspend fun getRoom(roomId: RoomId): BaseRoom?
+    suspend fun getRoom(roomId: RoomId, waitForSync: Boolean = true): BaseRoom?
 
     /**
      * Looks for an existing direct message room shared with [userId].

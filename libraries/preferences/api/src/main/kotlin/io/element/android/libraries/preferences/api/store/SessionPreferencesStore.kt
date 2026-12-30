@@ -18,6 +18,11 @@ import kotlinx.coroutines.flow.Flow
  * The default each preference falls back to when it has never been set is given on the getter.
  */
 interface SessionPreferencesStore {
+    /** Local timestamps in epoch milliseconds for saved room drafts. */
+    fun roomDraftTimestamps(): Flow<Map<RoomId, Long>>
+
+    suspend fun setRoomDraftTimestamp(roomId: RoomId, timestamp: Long?)
+
     /** Snapshots the default for rooms which do not yet have a stored setting. */
     suspend fun initializeAutomaticMediaDownload(roomIds: Set<RoomId>, defaultEnabled: Boolean)
 

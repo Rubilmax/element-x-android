@@ -460,8 +460,8 @@ class RustMatrixClient(
             ?: sessionId.value.substringAfter(":")
     }
 
-    override suspend fun getRoom(roomId: RoomId): BaseRoom? = withContext(sessionDispatcher) {
-        roomFactory.getBaseRoom(roomId)
+    override suspend fun getRoom(roomId: RoomId, waitForSync: Boolean): BaseRoom? = withContext(sessionDispatcher) {
+        roomFactory.getBaseRoom(roomId, waitForSync)
     }
 
     override suspend fun getJoinedRoom(roomId: RoomId): JoinedRoom? = withContext(sessionDispatcher) {

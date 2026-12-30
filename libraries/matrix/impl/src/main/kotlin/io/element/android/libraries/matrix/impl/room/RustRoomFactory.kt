@@ -78,13 +78,14 @@ class RustRoomFactory internal constructor(
         }
     }
 
-    suspend fun getBaseRoom(roomId: RoomId): RustBaseRoom? = withContext(dispatcher) {
+    suspend fun getBaseRoom(roomId: RoomId, waitForSync: Boolean = true): RustBaseRoom? = withContext(dispatcher) {
         mutex.withLock {
             if (isDestroyed.get()) {
                 Timber.d("Room factory is destroyed, returning null for $roomId")
                 return@withContext null
             }
-            val room = awaitRoomInRoomList(roomId) ?: return@withContext null
+            val room = if (waitForSync) awaitRoomInRoomList(roomId) else innerRoomListService.roomOrNull(roomId)
+            room ?: return@withContext null
             getBaseRoom(sdkRoom = room, roomInfo = room.roomInfo())
         }
     }

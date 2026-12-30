@@ -9,14 +9,17 @@
 package io.element.android.features.home.impl.search
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.impl.datasource.RoomDraftPreviews
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
@@ -139,6 +142,7 @@ fun TestScope.createRoomListSearchPresenter(
             override fun create(coroutineScope: CoroutineScope): RoomListSearchDataSource {
                 return RoomListSearchDataSource(
                     roomListService = roomListService,
+                    roomDraftPreviews = RoomDraftPreviews(FakeMatrixClient(), InMemorySessionPreferencesStore(), backgroundScope),
                     roomSummaryFactory = aRoomListRoomSummaryFactory(
                         dateFormatter = FakeDateFormatter(),
                         roomLatestEventFormatter = FakeRoomLatestEventFormatter(),

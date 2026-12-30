@@ -34,7 +34,9 @@ class RoomListRoomSummaryFactory(
     private val dateFormatter: DateFormatter,
     private val roomLatestEventFormatter: RoomLatestEventFormatter,
 ) {
-    fun create(roomSummary: RoomSummary): RoomListRoomSummary {
+    fun create(roomSummary: RoomSummary): RoomListRoomSummary = create(roomSummary, draft = null)
+
+    internal fun create(roomSummary: RoomSummary, draft: RoomDraftPreview?): RoomListRoomSummary {
         val roomInfo = roomSummary.info
         val avatarData = roomInfo.getAvatarData(size = AvatarSize.RoomListItem)
         val omitSender = roomInfo.isDm ||
@@ -49,11 +51,11 @@ class RoomListRoomSummaryFactory(
             numberOfUnreadNotifications = roomInfo.numUnreadNotifications,
             isMarkedUnread = roomInfo.isMarkedUnread,
             timestamp = dateFormatter.format(
-                timestamp = roomSummary.latestEventTimestamp,
+                timestamp = roomSummary.activityTimestamp(draft),
                 mode = DateFormatterMode.TimeOrDate,
                 useRelative = true,
             ),
-            latestEvent = computeLatestEvent(
+            latestEvent = draft?.let { LatestEvent.Draft(it.text) } ?: computeLatestEvent(
                 latestEvent = roomSummary.latestEvent,
                 dm = omitSender,
                 canShowReadReceipts = roomInfo.currentUserMembership == CurrentUserMembership.JOINED && roomInfo.successorRoom == null,

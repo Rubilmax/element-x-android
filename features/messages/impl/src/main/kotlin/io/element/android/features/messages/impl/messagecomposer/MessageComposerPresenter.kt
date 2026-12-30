@@ -100,8 +100,12 @@ import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -112,6 +116,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -269,15 +274,28 @@ class MessageComposerPresenter(
         )
 
         val slashCommandAction = remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
+        val initialDraftReady = remember { CompletableDeferred<Unit>() }
+        var initialDraftJob by remember { mutableStateOf<Job?>(null) }
+
+        fun skipInitialDraft() {
+            if (initialDraftReady.complete(Unit)) {
+                initialDraftJob?.cancel()
+            }
+        }
 
         LaunchedEffect(Unit) {
+            if (initialDraftReady.isCompleted) return@LaunchedEffect
+            initialDraftJob = coroutineContext.job
             val draft = draftService.loadDraft(
                 roomId = room.roomId,
                 threadRoot = threadRoot,
                 isVolatile = false
             )
-            if (draft != null) {
-                applyDraft(draft, markdownTextEditorState, richTextEditorState)
+            val composerIsEmpty = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).markdown.isEmpty()
+            if (draft != null && composerIsEmpty && messageComposerContext.composerMode == MessageComposerMode.Normal) {
+                applyDraft(draft, markdownTextEditorState, richTextEditorState) { initialDraftReady.complete(Unit) }
+            } else {
+                initialDraftReady.complete(Unit)
             }
         }
 
@@ -294,6 +312,7 @@ class MessageComposerPresenter(
                     }
                 }
                 is MessageComposerEvent.SendMessage -> {
+                    skipInitialDraft()
                     sessionCoroutineScope.sendMessage(
                         markdownTextEditorState = markdownTextEditorState,
                         richTextEditorState = richTextEditorState,
@@ -316,7 +335,7 @@ class MessageComposerPresenter(
                     resetComposerModeAfterAttaching()
                 }
                 is MessageComposerEvent.SetMode -> {
-                    localCoroutineScope.setMode(event.composerMode, markdownTextEditorState, richTextEditorState)
+                    localCoroutineScope.setMode(event.composerMode, markdownTextEditorState, richTextEditorState, initialDraftReady)
                 }
                 MessageComposerEvent.AddAttachment -> localCoroutineScope.launch {
                     showAttachmentSourcePicker = true
@@ -424,7 +443,10 @@ class MessageComposerPresenter(
                 }
                 MessageComposerEvent.SaveDraft -> {
                     val draft = createDraftFromState(markdownTextEditorState, richTextEditorState)
-                    sessionCoroutineScope.updateDraft(draft, isVolatile = false)
+                    if (initialDraftReady.isCompleted || draft != null) {
+                        skipInitialDraft()
+                        sessionCoroutineScope.updateDraft(draft, isVolatile = false)
+                    }
                 }
                 MessageComposerEvent.ClearSlashError -> {
                     slashCommandAction.value = AsyncAction.Uninitialized
@@ -754,7 +776,7 @@ class MessageComposerPresenter(
     private fun CoroutineScope.updateDraft(
         draft: ComposerDraft?,
         isVolatile: Boolean,
-    ) = launch {
+    ) = launch(start = CoroutineStart.UNDISPATCHED) {
         draftService.updateDraft(
             roomId = room.roomId,
             draft = draft,
@@ -767,6 +789,7 @@ class MessageComposerPresenter(
         draft: ComposerDraft,
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
+        onApplied: () -> Unit,
     ) {
         val htmlText = draft.htmlText
         val markdownText = draft.plainText
@@ -777,25 +800,24 @@ class MessageComposerPresenter(
             showTextFormatting = false
             setText(markdownText, markdownTextEditorState, richTextEditorState, requestFocus = true)
         }
-        when (val draftType = draft.draftType) {
-            ComposerDraftType.NewMessage -> messageComposerContext.composerMode = MessageComposerMode.Normal
-            is ComposerDraftType.Edit -> messageComposerContext.composerMode = MessageComposerMode.Edit(
+        val restoredMode = when (val draftType = draft.draftType) {
+            ComposerDraftType.NewMessage -> MessageComposerMode.Normal
+            is ComposerDraftType.Edit -> MessageComposerMode.Edit(
                 eventOrTransactionId = draftType.eventId.toEventOrTransactionId(),
                 content = htmlText ?: markdownText
             )
-            is ComposerDraftType.Reply -> {
-                messageComposerContext.composerMode = MessageComposerMode.Reply(
-                    replyToDetails = InReplyToDetails.Loading(draftType.eventId),
-                    // I guess it's fine to always render the image when restoring a draft
-                    hideImage = false
-                )
-                timelineController.invokeOnCurrentTimeline {
-                    val replyToDetails = loadReplyDetails(draftType.eventId).map(permalinkParser)
-                    messageComposerContext.composerMode = MessageComposerMode.Reply(
-                        replyToDetails = replyToDetails,
-                        // I guess it's fine to always render the image when restoring a draft
-                        hideImage = false
-                    )
+            is ComposerDraftType.Reply -> MessageComposerMode.Reply(
+                replyToDetails = InReplyToDetails.Loading(draftType.eventId),
+                hideImage = false,
+            )
+        }
+        messageComposerContext.composerMode = restoredMode
+        onApplied()
+        if (restoredMode is MessageComposerMode.Reply) {
+            timelineController.invokeOnCurrentTimeline {
+                val replyToDetails = loadReplyDetails(restoredMode.eventId).map(permalinkParser)
+                if (messageComposerContext.composerMode === restoredMode) {
+                    messageComposerContext.composerMode = restoredMode.copy(replyToDetails = replyToDetails)
                 }
             }
         }
@@ -887,7 +909,9 @@ class MessageComposerPresenter(
         newComposerMode: MessageComposerMode,
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
+        initialDraftReady: Deferred<Unit>,
     ) = launch {
+        initialDraftReady.await()
         val currentComposerMode = messageComposerContext.composerMode
         when (newComposerMode) {
             is MessageComposerMode.Edit -> {
@@ -932,11 +956,17 @@ class MessageComposerPresenter(
             threadRoot = threadRoot,
             isVolatile = true
         ).takeIf { fromEdit }
+        fun persistRestoredDraft() {
+            if (threadRoot == null) {
+                sessionCoroutineScope.updateDraft(draft, isVolatile = false)
+            }
+        }
         if (draft != null) {
-            applyDraft(draft, markdownTextEditorState, richTextEditorState)
+            applyDraft(draft, markdownTextEditorState, richTextEditorState, onApplied = ::persistRestoredDraft)
         } else {
             setText("", markdownTextEditorState, richTextEditorState)
             messageComposerContext.composerMode = MessageComposerMode.Normal
+            persistRestoredDraft()
         }
     }
 

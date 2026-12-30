@@ -31,6 +31,26 @@ class DefaultSessionPreferencesStoreTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun `room draft timestamps survive reopening and can be cleared independently`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns temporaryFolder.root
+        val sessionId = UserId("@alice:example.org")
+        val storeJob = Job(backgroundScope.coroutineContext.job)
+        val store = DefaultSessionPreferencesStore(context, sessionId, CoroutineScope(backgroundScope.coroutineContext + storeJob))
+        val roomId = RoomId("!room:example.org")
+        val otherRoomId = RoomId("!other:example.org")
+
+        store.setRoomDraftTimestamp(roomId, 100)
+        store.setRoomDraftTimestamp(otherRoomId, 200)
+        store.setRoomDraftTimestamp(roomId, null)
+        storeJob.cancelAndJoin()
+
+        val reopened = DefaultSessionPreferencesStore(context, sessionId, backgroundScope)
+        assertThat(reopened.roomDraftTimestamps().first()).containsExactly(otherRoomId, 200L)
+    }
+
+    @Test
     fun `room download settings survive reopening and changes to the new room default`() = runTest {
         val context = mockk<Context>()
         every { context.applicationContext } returns context

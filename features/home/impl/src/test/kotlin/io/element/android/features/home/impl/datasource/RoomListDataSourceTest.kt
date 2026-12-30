@@ -12,12 +12,16 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.impl.FakeDateTimeObserver
 import io.element.android.features.home.impl.filters.RoomListFilter
+import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.features.home.impl.model.RoomListReadReceiptKey
 import io.element.android.features.home.impl.model.readReceiptKey
 import io.element.android.features.home.impl.spacefilters.aSpaceServiceFilter
 import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
+import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -27,11 +31,14 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID_4
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
+import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRemoteLatestEvent
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -191,6 +198,97 @@ class RoomListDataSourceTest {
         roomListDataSource.updateVisibleRange(30..34, backgroundScope)
         runCurrent()
         assertThat(active).contains(newPreview)
+    }
+
+    @Test
+    fun `a draft outside the loaded page sorts by its timestamp below pinned favorites`() = runTest {
+        val favorite = aRoomSummary(roomId = A_ROOM_ID, isFavorite = true)
+        val recent = aRoomSummary(roomId = A_ROOM_ID_2, latestEvent = aRemoteLatestEvent(timestamp = 20))
+        val older = aRoomSummary(roomId = A_ROOM_ID_3, latestEvent = aRemoteLatestEvent(timestamp = 5))
+        val unknown = aRoomSummary(roomId = A_ROOM_ID_4, latestEvent = LatestEventValue.None)
+        val loadedPage = listOf(unknown, recent, favorite)
+        val roomList = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage))
+        val allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(loadedPage + older))
+        val roomListService = FakeRoomListService(createRoomListLambda = { roomList }, allRooms = allRooms)
+        val preferences = InMemorySessionPreferencesStore()
+        preferences.setRoomDraftTimestamp(RoomId("!forgotten:example.org"), 10)
+        var draftText = "See you tomorrow"
+        val oldRoom = FakeBaseRoom(
+            roomId = older.roomId,
+            loadComposerDraftLambda = { Result.success(ComposerDraft(draftText, null, ComposerDraftType.NewMessage)) },
+        )
+        val client = FakeMatrixClient(roomListService = roomListService).apply { givenGetRoomResult(older.roomId, oldRoom) }
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = roomListService,
+            roomListRoomSummaryFactory = aRoomListRoomSummaryFactory(dateFormatter = FakeDateFormatter { timestamp, _, _ -> timestamp.toString() }),
+            roomDraftPreviews = RoomDraftPreviews(client, preferences, backgroundScope),
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            val initialList = awaitItem()
+            assertThat(initialList.map { it.roomId }).containsExactly(favorite.roomId, unknown.roomId, recent.roomId).inOrder()
+
+            preferences.setRoomDraftTimestamp(older.roomId, 15)
+            val olderDraft = awaitItem()
+            assertThat(olderDraft.map { it.roomId }).containsExactly(favorite.roomId, unknown.roomId, recent.roomId, older.roomId).inOrder()
+            assertThat(olderDraft.last().latestEvent).isEqualTo(LatestEvent.Draft(draftText))
+            assertThat(olderDraft.last().timestamp).isEqualTo("15")
+
+            draftText = "See you next week"
+            preferences.setRoomDraftTimestamp(older.roomId, 30)
+            val editedDraft = awaitItem()
+            assertThat(editedDraft.map { it.roomId }).containsExactly(favorite.roomId, older.roomId, unknown.roomId, recent.roomId).inOrder()
+            assertThat(editedDraft[1].latestEvent).isEqualTo(LatestEvent.Draft(draftText))
+
+            allRooms.summaries.value = loadedPage + older.copy(latestEvent = aRemoteLatestEvent(timestamp = 40))
+            val incomingMessage = awaitItem()
+            assertThat(incomingMessage[1].timestamp).isEqualTo("40")
+            assertThat(incomingMessage[1].latestEvent).isEqualTo(LatestEvent.Draft(draftText))
+
+            preferences.setRoomDraftTimestamp(older.roomId, null)
+            assertThat(awaitItem()).isEqualTo(initialList)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `drafts respect the active filter and matching favorites stay pinned`() = runTest {
+        val pagedRoom = aRoomSummary(roomId = A_ROOM_ID, numUnreadNotifications = 1, latestEvent = aRemoteLatestEvent(timestamp = 20))
+        val favorite = aRoomSummary(roomId = A_ROOM_ID_2, isFavorite = true, numUnreadNotifications = 1)
+        val older = aRoomSummary(roomId = A_ROOM_ID_3, numUnreadNotifications = 1, latestEvent = aRemoteLatestEvent(timestamp = 5))
+        val readRoom = aRoomSummary(roomId = A_ROOM_ID_4)
+        val roomList = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(pagedRoom)))
+        val roomListService = FakeRoomListService(
+            allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(favorite, pagedRoom, older, readRoom))),
+            createRoomListLambda = { roomList },
+        )
+        val draft = ComposerDraft("Draft text", null, ComposerDraftType.NewMessage)
+        val client = FakeMatrixClient(roomListService = roomListService).apply {
+            givenGetRoomResult(older.roomId, FakeBaseRoom(roomId = older.roomId, loadComposerDraftLambda = { Result.success(draft) }))
+            givenGetRoomResult(readRoom.roomId, FakeBaseRoom(roomId = readRoom.roomId, loadComposerDraftLambda = { Result.success(draft) }))
+        }
+        val preferences = InMemorySessionPreferencesStore()
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = roomListService,
+            roomDraftPreviews = RoomDraftPreviews(client, preferences, backgroundScope),
+        )
+        roomListDataSource.updateFilter(listOf(RoomListFilter.Unread), spaceFilter = null)
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(favorite.roomId, pagedRoom.roomId).inOrder()
+
+            preferences.setRoomDraftTimestamp(readRoom.roomId, 35)
+            runCurrent()
+            expectNoEvents()
+
+            preferences.setRoomDraftTimestamp(older.roomId, 30)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(favorite.roomId, older.roomId, pagedRoom.roomId).inOrder()
+
+            preferences.setRoomDraftTimestamp(older.roomId, null)
+            assertThat(awaitItem().map { it.roomId }).containsExactly(favorite.roomId, pagedRoom.roomId).inOrder()
+        }
     }
 
     @Test
@@ -600,9 +698,11 @@ class RoomListDataSourceTest {
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         dateTimeObserver: FakeDateTimeObserver = FakeDateTimeObserver(),
         analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
+        roomDraftPreviews: RoomDraftPreviews = RoomDraftPreviews(FakeMatrixClient(), InMemorySessionPreferencesStore(), backgroundScope),
     ) = RoomListDataSource(
         roomListService = roomListService,
         roomListRoomSummaryFactory = roomListRoomSummaryFactory,
+        roomDraftPreviews = roomDraftPreviews,
         coroutineDispatchers = testCoroutineDispatchers(),
         notificationSettingsService = notificationSettingsService,
         sessionCoroutineScope = backgroundScope,

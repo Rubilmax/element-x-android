@@ -10,6 +10,7 @@
 package io.element.android.features.home.impl.search
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.impl.datasource.RoomDraftPreviews
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.features.home.impl.search.history.FakeSearchHistoryStore
 import io.element.android.features.home.impl.search.history.SearchHistoryResult
@@ -53,6 +54,7 @@ import io.element.android.libraries.matrix.test.timeline.aStickerContent
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailType
 import io.element.android.libraries.matrix.ui.messages.MediaSummaryType
 import io.element.android.libraries.matrix.ui.messages.mediaSummaryTypes
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
@@ -556,6 +558,7 @@ private fun TestScope.createGlobalSearchPresenter(
             override fun create(coroutineScope: CoroutineScope): RoomListSearchDataSource {
                 return RoomListSearchDataSource(
                     coroutineScope = coroutineScope,
+                    roomDraftPreviews = RoomDraftPreviews(matrixClient, InMemorySessionPreferencesStore(), backgroundScope),
                     roomListService = roomListService,
                     coroutineDispatchers = testCoroutineDispatchers(),
                     roomSummaryFactory = aRoomListRoomSummaryFactory(),

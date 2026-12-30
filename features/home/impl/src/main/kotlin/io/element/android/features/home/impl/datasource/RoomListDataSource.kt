@@ -77,6 +77,7 @@ internal fun IntRange.withRoomPrefetch(): IntRange = if (isEmpty()) {
 class RoomListDataSource(
     private val roomListService: RoomListService,
     private val roomListRoomSummaryFactory: RoomListRoomSummaryFactory,
+    private val roomDraftPreviews: RoomDraftPreviews,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val notificationSettingsService: NotificationSettingsService,
     @SessionCoroutineScope
@@ -97,14 +98,20 @@ class RoomListDataSource(
             (spaceRoomIds == null || summary.roomId in spaceRoomIds) && chips.all { it.matches(summary.info) }
     }
 
-    private data class RoomListInput(val page: List<RoomSummary>, val favorites: List<RoomSummary>?, val filters: Filters)
+    private data class RoomListInput(
+        val page: List<RoomSummary>,
+        val supplemental: List<RoomSummary>?,
+        val filters: Filters,
+        val drafts: Map<RoomId, RoomDraftPreview>,
+    )
 
     private val filters = MutableStateFlow(Filters())
     private var currentFilter: MatrixRoomListFilter? = null
     private var cachedAllRooms: List<RoomSummary>? = null
-    private var cachedFavorites: List<RoomSummary>? = null
+    private var cachedDraftRoomIds = emptySet<RoomId>()
+    private var cachedSupplemental: List<RoomSummary>? = null
     private var displayedInput: RoomListInput? = null
-    private var displayedSummaries: List<RoomSummary>? = null
+    private var displayedSummaries: List<DisplayedRoom>? = null
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
     private val visibleRange = MutableStateFlow<IntRange?>(null)
     private val receiptRange = visibleRange.map { it ?: INITIAL_VISIBLE_RANGE }.distinctUntilChanged()
@@ -112,7 +119,7 @@ class RoomListDataSource(
 
     private val lock = Mutex()
     private val diffCache = MutableListDiffCache<RoomListRoomSummary>()
-    private val diffCacheUpdater = DiffCacheUpdater<RoomSummary, RoomListRoomSummary>(diffCache = diffCache, detectMoves = true) { old, new ->
+    private val diffCacheUpdater = DiffCacheUpdater<DisplayedRoom, RoomListRoomSummary>(diffCache = diffCache, detectMoves = true) { old, new ->
         old?.roomId == new?.roomId
     }
 
@@ -148,7 +155,7 @@ class RoomListDataSource(
         val allRooms = roomListService.allRooms.summaries
         val allRoomChanges = allRooms.map { Unit }.onStart { if (allRooms.replayCache.isEmpty()) emit(Unit) }
         var firstUpdate = true
-        combine(roomList.summaries, allRoomChanges, filters) { _, _, _ -> Unit }
+        combine(roomList.summaries, allRoomChanges, filters, roomDraftPreviews.previews) { _, _, _, _ -> Unit }
             .conflate()
             .flowOn(coroutineDispatchers.computation)
             .collect {
@@ -206,7 +213,8 @@ class RoomListDataSource(
             .debounce(0.5.seconds)
             .onEach {
                 roomList.rebuildSummaries()
-                roomListService.allRooms.rebuildSummaries { it.info.isFavorite }
+                val drafts = roomDraftPreviews.previews.value
+                roomListService.allRooms.rebuildSummaries { it.info.isFavorite || it.draftPreview(drafts) != null }
             }
             .launchIn(sessionCoroutineScope)
     }
@@ -230,13 +238,15 @@ class RoomListDataSource(
             val page = roomList.summaries.replayCache.lastOrNull() ?: return@withLock
             // Read the latest sources while holding the same lock as date and filter changes.
             val allRooms = roomListService.allRooms.summaries.replayCache.lastOrNull()
-            if (allRooms !== cachedAllRooms) {
+            val drafts = roomDraftPreviews.previews.value
+            if (allRooms !== cachedAllRooms || drafts.keys != cachedDraftRoomIds) {
                 cachedAllRooms = allRooms
-                cachedFavorites = allRooms?.filter { it.info.isFavorite }
+                cachedDraftRoomIds = drafts.keys
+                cachedSupplemental = allRooms?.filter { it.info.isFavorite || it.draftPreview(drafts) != null }
             }
-            val input = RoomListInput(page, cachedFavorites, filters.value)
+            val input = RoomListInput(page, cachedSupplemental, filters.value, drafts)
             if (!force && input == displayedInput) return@withLock
-            val displayed = page.withPinnedFavorites(input.favorites, input.filters)
+            val displayed = page.withFavoritesAndDrafts(input.supplemental, input.filters, input.drafts)
             if (force || displayed != displayedSummaries) {
                 diffCacheUpdater.updateWith(displayed)
                 buildAndEmitAllRooms(displayed, useCache)
@@ -246,7 +256,7 @@ class RoomListDataSource(
         }
     }
 
-    private suspend fun buildAndEmitAllRooms(roomSummaries: List<RoomSummary>, useCache: Boolean = true) {
+    private suspend fun buildAndEmitAllRooms(roomSummaries: List<DisplayedRoom>, useCache: Boolean = true) {
         // Used to detect duplicates in the room list summaries - see comment below
         data class CacheResult(val index: Int, val fromCache: Boolean)
 
@@ -297,18 +307,56 @@ class RoomListDataSource(
         }
     }
 
-    private fun buildAndCacheItem(roomSummaries: List<RoomSummary>, index: Int): RoomListRoomSummary? {
-        val roomListSummary = roomSummaries.getOrNull(index)?.let { roomListRoomSummaryFactory.create(it) }
+    private fun buildAndCacheItem(roomSummaries: List<DisplayedRoom>, index: Int): RoomListRoomSummary? {
+        val roomListSummary = roomSummaries.getOrNull(index)?.let { roomListRoomSummaryFactory.create(it.summary, it.draft) }
         diffCache[index] = roomListSummary
         return roomListSummary
     }
 
-    private fun List<RoomSummary>.withPinnedFavorites(favorites: List<RoomSummary>?, filters: Filters): List<RoomSummary> {
-        val matchingFavorites = favorites?.filter(filters::matches) ?: filter { it.info.isFavorite && filters.matches(it) }
-        if (filters.favoritesOnly) return matchingFavorites
-        val favoriteIds = matchingFavorites.mapTo(HashSet()) { it.roomId }
+    private fun List<RoomSummary>.withFavoritesAndDrafts(
+        supplemental: List<RoomSummary>?,
+        filters: Filters,
+        drafts: Map<RoomId, RoomDraftPreview>,
+    ): List<DisplayedRoom> {
+        val matchingSupplemental = supplemental?.filter(filters::matches) ?: filter { it.info.isFavorite && filters.matches(it) }
+        val (favorites, draftRooms) = matchingSupplemental.partition { it.info.isFavorite }
+        val pinned = favorites.map { DisplayedRoom(it, it.draftPreview(drafts)) }.withDraftsByRecency()
+        if (filters.favoritesOnly) return pinned
+
+        val supplementalIds = matchingSupplemental.mapTo(HashSet()) { it.roomId }
         // The last page can still reflect the previous SDK filter until its reset arrives.
-        if (favoriteIds.isEmpty() && filters.isEmpty) return this
-        return matchingFavorites + filter { it.roomId !in favoriteIds && filters.matches(it) }
+        val matchingPage = filter { it.roomId !in supplementalIds && (filters.isEmpty || filters.matches(it)) }
+        val otherRooms = (matchingPage + draftRooms).map { DisplayedRoom(it, it.draftPreview(drafts)) }
+        return pinned + otherRooms.withDraftsByRecency()
+    }
+
+    private fun List<DisplayedRoom>.withDraftsByRecency(): List<DisplayedRoom> {
+        val (drafts, otherRooms) = partition { it.draft != null }
+        if (drafts.isEmpty()) return this
+
+        val sortedDrafts = drafts.sortedByDescending { it.timestamp }
+        // The SDK can place rooms without event timestamps before newer rooms. Keep its order
+        // and insert each draft only after rooms with newer activity.
+        val newestRemainingTimestamp = LongArray(otherRooms.size)
+        var newestTimestamp = Long.MIN_VALUE
+        for (index in otherRooms.indices.reversed()) {
+            newestTimestamp = maxOf(newestTimestamp, otherRooms[index].timestamp)
+            newestRemainingTimestamp[index] = newestTimestamp
+        }
+        return buildList(size) {
+            var draftIndex = 0
+            for ((index, room) in otherRooms.withIndex()) {
+                while (draftIndex < sortedDrafts.size && sortedDrafts[draftIndex].timestamp > newestRemainingTimestamp[index]) {
+                    add(sortedDrafts[draftIndex++])
+                }
+                add(room)
+            }
+            addAll(sortedDrafts.subList(draftIndex, sortedDrafts.size))
+        }
+    }
+
+    private data class DisplayedRoom(val summary: RoomSummary, val draft: RoomDraftPreview?) {
+        val roomId get() = summary.roomId
+        val timestamp get() = summary.activityTimestamp(draft) ?: Long.MIN_VALUE
     }
 }
