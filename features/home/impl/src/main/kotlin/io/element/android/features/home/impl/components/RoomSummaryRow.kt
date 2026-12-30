@@ -89,7 +89,7 @@ internal fun RoomSummaryRow(
     showUnreadCount: Boolean = false,
     showAllActivity: Boolean = false,
     observeReadReceipts: ((RoomId, Long, Int) -> Flow<RoomListReadReceipts>)? = null,
-    previewReadReceipts: RoomListReadReceipts? = null,
+    readReceipts: RoomListReadReceipts? = null,
     eventSink: (RoomListEvent) -> Unit,
 ) {
     Box(modifier = modifier) {
@@ -142,7 +142,7 @@ internal fun RoomSummaryRow(
                         dmUserStatus = room.dmUserStatus,
                     )
                     val receiptTimestamp = (room.latestEvent as? LatestEvent.Synced)?.readReceiptEventTimestamp
-                    val readReceipts = if (receiptTimestamp != null && observeReadReceipts != null) {
+                    val receipts = if (receiptTimestamp != null && observeReadReceipts != null) {
                         key(room.roomId, receiptTimestamp) {
                             val receipts by remember(observeReadReceipts) {
                                 observeReadReceipts(room.roomId, receiptTimestamp, MAX_ROOM_LIST_RECEIPT_AVATARS)
@@ -150,13 +150,13 @@ internal fun RoomSummaryRow(
                             receipts
                         }
                     } else {
-                        previewReadReceipts
+                        readReceipts
                     }
                     MessagePreviewAndIndicatorRow(
                         room = room,
                         showUnreadCount = showUnreadCount,
                         showAllActivity = showAllActivity,
-                        readReceipts = readReceipts?.takeIf { it.readers.isNotEmpty() },
+                        readReceipts = receipts?.takeIf { it.readers.isNotEmpty() },
                     )
                 }
             }
