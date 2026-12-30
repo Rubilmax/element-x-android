@@ -65,7 +65,7 @@ interface RoomListService {
 
     /**
      * Observes who has read the outgoing room preview identified by [eventTimestamp].
-     * Only the first [maxProfiles] readers need profiles. Collect while the row is displayed.
+     * Only the first [maxProfiles] readers need profiles. Collect for visible or nearby rooms.
      */
     fun observeReadReceipts(roomId: RoomId, eventTimestamp: Long, maxProfiles: Int): Flow<RoomListReadReceipts> = emptyFlow()
 

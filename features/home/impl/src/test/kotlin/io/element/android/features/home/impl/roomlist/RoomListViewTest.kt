@@ -13,10 +13,15 @@ package io.element.android.features.home.impl.roomlist
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.home.impl.HomeEvent
@@ -24,9 +29,16 @@ import io.element.android.features.home.impl.HomeView
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.aHomeState
 import io.element.android.features.home.impl.components.RoomListMenuAction
+import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.model.aRoomListRoomSummary
+import io.element.android.features.home.impl.model.readReceiptKey
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
+import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EnsureNeverCalledWithParam
@@ -36,10 +48,38 @@ import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 import org.robolectric.annotation.Config
 
 class RoomListViewTest : RobolectricTest() {
+    @Config(qualifiers = "en")
+    @Test
+    fun `home list displays cached receipts on scroll and updates them in place`() = runAndroidComposeUiTest {
+        val precedingRooms = List(20) { index -> aRoomListRoomSummary(id = "!room$index:example.org", name = "Chat $index") }
+        val room = aRoomListRoomSummary(
+            latestEvent = LatestEvent.Synced("See you tomorrow!", isOwnMessage = true, readReceiptEventTimestamp = 42L),
+        )
+        val key = checkNotNull(room.readReceiptKey)
+        val alice = MatrixUser(A_USER_ID, displayName = "Alice")
+        val bob = MatrixUser(A_USER_ID_2, displayName = "Bob")
+        val receipts = MutableStateFlow(persistentMapOf(key to RoomListReadReceipts(listOf(alice), 1)))
+
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(summaries = (precedingRooms + room).toImmutableList()).copy(readReceipts = receipts),
+            )
+        )
+        onNodeWithContentDescription("Previous message read by Alice").assertDoesNotExist()
+        onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Chat 0"))).performScrollToIndex(precedingRooms.size + 1)
+        onNodeWithContentDescription("Previous message read by Alice").assertIsDisplayed()
+
+        runOnIdle { receipts.value = receipts.value.putting(key, RoomListReadReceipts(listOf(alice, bob), 2)) }
+        onNodeWithContentDescription("Previous message read by Alice and Bob").assertIsDisplayed()
+    }
+
     @Config(qualifiers = "h1024dp")
     @Test
     fun `displaying the view automatically sends a couple of UpdateVisibleRangeEvents`() = runAndroidComposeUiTest {
