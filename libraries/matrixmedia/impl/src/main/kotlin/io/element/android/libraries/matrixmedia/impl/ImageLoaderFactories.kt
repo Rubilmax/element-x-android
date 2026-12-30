@@ -17,8 +17,10 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.svg.SvgDecoder
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.MatrixClient
+import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 
 interface ImageLoaderFactory {
@@ -30,6 +32,8 @@ interface ImageLoaderFactory {
 class DefaultImageLoaderFactory(
     @ApplicationContext private val context: Context,
     okHttpClient: () -> OkHttpClient,
+    private val contactPhotos: DeviceContactPhotos,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ImageLoaderFactory {
     private val okHttpNetworkFetcherFactory = OkHttpNetworkFetcherFactory(
         callFactory = {
@@ -60,7 +64,9 @@ class DefaultImageLoaderFactory(
                 }
                 add(AvatarDataKeyer())
                 add(MediaRequestDataKeyer())
-                add(AvatarDataFetcherFactory(client.matrixMediaLoader, BridgeContactAvatarResolver(client, DeviceContactPhotos(context))))
+                val profileCache = BridgeAvatarProfileCache(client.sessionPaths.cacheDirectory)
+                val contactAvatarResolver = BridgeContactAvatarResolver(client, contactPhotos, profileCache, appCoroutineScope)
+                add(AvatarDataFetcherFactory(client.matrixMediaLoader, contactAvatarResolver))
                 add(MediaRequestDataFetcherFactory(client.matrixMediaLoader))
             }
             .build()

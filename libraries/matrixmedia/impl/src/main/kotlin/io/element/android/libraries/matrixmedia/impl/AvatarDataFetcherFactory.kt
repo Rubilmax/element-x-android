@@ -10,10 +10,18 @@ package io.element.android.libraries.matrixmedia.impl
 
 import coil3.ImageLoader
 import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import coil3.request.Options
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.size.Precision
+import coil3.size.Scale
 import coil3.toUri
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrixmedia.api.AVATAR_THUMBNAIL_SIZE_IN_PIXEL
 
 internal class AvatarDataFetcherFactory(
     private val matrixMediaLoader: MatrixMediaLoader,
@@ -27,8 +35,11 @@ internal class AvatarDataFetcherFactory(
         return when {
             data.url.isNullOrBlank() -> bridgeContactAvatarResolver?.let { resolver ->
                 Fetcher {
-                    val url = resolver.resolve(data) ?: return@Fetcher null
-                    create(data.copy(url = url), options, imageLoader)?.fetch()
+                    when (val avatar = resolver.resolve(data)) {
+                        is BridgeContactAvatarResolver.Avatar.Remote -> create(data.copy(url = avatar.url), options, imageLoader)?.fetch()
+                        is BridgeContactAvatarResolver.Avatar.Contact -> loadContactPhoto(avatar.photo, resolver.contactPhotos, options, imageLoader)
+                        null -> null
+                    }
                 }
             }
             data.url?.startsWith("mxc") == true -> CoilMediaFetcher(
@@ -42,5 +53,34 @@ internal class AvatarDataFetcherFactory(
                 }?.first
             }
         }
+    }
+
+    private suspend fun loadContactPhoto(
+        photo: DeviceContactPhotos.Photo,
+        contactPhotos: DeviceContactPhotos,
+        options: Options,
+        imageLoader: ImageLoader,
+    ): ImageFetchResult? {
+        if (!contactPhotos.isCurrent(photo)) return null
+        // Share one decoded contact thumbnail between lists, profiles and notification crops.
+        val request = ImageRequest.Builder(options.context)
+            .data(photo.uri.toUri())
+            .size(AVATAR_THUMBNAIL_SIZE_IN_PIXEL.toInt())
+            .scale(Scale.FIT)
+            .precision(Precision.INEXACT)
+            .allowHardware(false)
+            .diskCachePolicy(CachePolicy.DISABLED)
+            .apply {
+                if (photo.generation != null) {
+                    memoryCachePolicy(options.memoryCachePolicy)
+                    memoryCacheKey("contact-photo:${photo.generation}:${photo.uri}")
+                } else {
+                    memoryCachePolicy(CachePolicy.DISABLED)
+                }
+            }
+            .build()
+        val result = imageLoader.execute(request) as? SuccessResult ?: return null
+        if (!contactPhotos.isCurrent(photo)) return null
+        return ImageFetchResult(result.image, result.isSampled, result.dataSource)
     }
 }
