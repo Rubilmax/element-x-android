@@ -23,7 +23,9 @@ class NotificationBroadcastReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (intent == null || context == null) return
         context.bindings<NotificationBroadcastReceiverBindings>().inject(this)
-        notificationBroadcastReceiverHandler.onReceive(intent)
+        val job = notificationBroadcastReceiverHandler.onReceive(intent) ?: return
+        val pendingResult = goAsync()
+        job.invokeOnCompletion { pendingResult?.finish() }
     }
 
     companion object {
@@ -31,6 +33,7 @@ class NotificationBroadcastReceiver : BroadcastReceiver() {
         const val KEY_ROOM_ID = "roomID"
         const val KEY_THREAD_ID = "threadID"
         const val KEY_EVENT_ID = "eventID"
+        const val KEY_NOTIFICATION_VERSION = "notificationVersion"
         const val KEY_TEXT_REPLY = "key_text_reply"
     }
 }

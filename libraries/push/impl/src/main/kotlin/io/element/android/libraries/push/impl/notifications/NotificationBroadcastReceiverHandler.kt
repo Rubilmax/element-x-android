@@ -30,10 +30,13 @@ import io.element.android.services.appnavstate.api.ActiveRoomsHolder
 import io.element.android.services.toolbox.api.strings.StringProvider
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 private val loggerTag = LoggerTag("NotificationBroadcastReceiverHandler", LoggerTag.NotificationLoggerTag)
 
@@ -51,8 +54,8 @@ class NotificationBroadcastReceiverHandler(
     private val replyMessageExtractor: ReplyMessageExtractor,
     private val activeRoomsHolder: ActiveRoomsHolder,
 ) {
-    fun onReceive(intent: Intent) {
-        val sessionId = intent.getStringExtra(NotificationBroadcastReceiver.KEY_SESSION_ID)?.let(::SessionId) ?: return
+    fun onReceive(intent: Intent): Job? {
+        val sessionId = intent.getStringExtra(NotificationBroadcastReceiver.KEY_SESSION_ID)?.let(::SessionId) ?: return null
         val roomId = intent.getStringExtra(NotificationBroadcastReceiver.KEY_ROOM_ID)?.let(::RoomId)
         val threadId = intent.getStringExtra(NotificationBroadcastReceiver.KEY_THREAD_ID)?.let(::ThreadId)
         val eventId = intent.getStringExtra(NotificationBroadcastReceiver.KEY_EVENT_ID)?.let(::EventId)
@@ -74,12 +77,12 @@ class NotificationBroadcastReceiverHandler(
                 notificationCleaner.clearEvent(sessionId, eventId)
             }
             actionIds.markRoomRead -> if (roomId != null) {
-                if (threadId == null) {
-                    notificationCleaner.clearMessagesForRoom(sessionId, roomId)
-                } else {
-                    notificationCleaner.clearMessagesForThread(sessionId, roomId, threadId)
+                val notificationVersion = intent.getStringExtra(NotificationBroadcastReceiver.KEY_NOTIFICATION_VERSION)
+                return appCoroutineScope.launch {
+                    // Finish within the foreground broadcast time limit, even if session restore or the receipt stalls.
+                    withTimeoutOrNull(8.seconds) { markAsRead(sessionId, roomId, eventId, threadId, notificationVersion) }
+                        ?: Timber.w("Timed out marking room $roomId as read")
                 }
-                handleMarkAsRead(sessionId, roomId, threadId)
             }
             actionIds.join -> if (roomId != null) {
                 notificationCleaner.clearMembershipNotificationForRoom(sessionId, roomId)
@@ -90,6 +93,7 @@ class NotificationBroadcastReceiverHandler(
                 handleRejectRoom(sessionId, roomId)
             }
         }
+        return null
     }
 
     private fun handleJoinRoom(sessionId: SessionId, roomId: RoomId) = appCoroutineScope.launch {
@@ -102,9 +106,14 @@ class NotificationBroadcastReceiverHandler(
         client.getRoom(roomId)?.leave()
     }
 
-    @Suppress("unused")
-    private fun handleMarkAsRead(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?) = appCoroutineScope.launch {
-        val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return@launch
+    private suspend fun markAsRead(
+        sessionId: SessionId,
+        roomId: RoomId,
+        eventId: EventId?,
+        threadId: ThreadId?,
+        notificationVersion: String?,
+    ) {
+        val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return
         val isSendPublicReadReceiptsEnabled = sessionPreferencesStore.get(
             sessionId = sessionId,
             // Make sure `sessionCoroutineScope` is used here, otherwise we'll have several instances using different coroutines,
@@ -117,31 +126,41 @@ class NotificationBroadcastReceiverHandler(
             ReceiptType.READ_PRIVATE
         }
 
-        val (room, needsDestroy) = activeRoomsHolder.getActiveRoomMatching(sessionId, roomId)?.let { it to false }
-            ?: client.getJoinedRoom(roomId)?.let { it to true }
-            ?: return@launch
-        val timeline = if (threadId != null) {
-            room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrNull()
-        } else {
-            room.liveTimeline
-        }
-        timeline?.markAsRead(receiptType)
-            ?.onSuccess {
-                if (threadId != null) {
-                    Timber.d("Marked thread $threadId in room $roomId as read with receipt type $receiptType")
+        // Own the room while the receipt is in flight so navigation can close its own room independently.
+        val room = client.getJoinedRoom(roomId) ?: return
+        room.use {
+            val timeline = if (threadId != null) {
+                room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrElse {
+                    Timber.e(it, "Failed to get thread $threadId in room $roomId")
+                    return
+                }
+            } else {
+                room.liveTimeline
+            }
+            val wasMarkedUnread = threadId == null && room.info().isMarkedUnread
+            val result = try {
+                if (eventId != null) {
+                    // A push notification can arrive before the event reaches the timeline.
+                    timeline.sendReadReceipt(eventId, receiptType)
                 } else {
-                    Timber.d("Marked room $roomId as read with receipt type $receiptType")
+                    timeline.markAsRead(receiptType)
+                }
+            } finally {
+                if (timeline.mode != Timeline.Mode.Live) {
+                    timeline.close()
                 }
             }
-            ?.onFailure {
-                Timber.e(it, "Fails to mark as read with receipt type $receiptType")
+            result.onSuccess {
+                if (wasMarkedUnread && room.info().isMarkedUnread) {
+                    room.setUnreadFlag(isUnread = false).getOrElse { error ->
+                        Timber.e(error, "Failed to clear unread flag for room $roomId")
+                        return
+                    }
+                }
+                notificationCleaner.clearMessagesAfterRead(sessionId, roomId, threadId, notificationVersion)
+            }.onFailure {
+                Timber.e(it, "Failed to mark room $roomId as read with receipt type $receiptType")
             }
-        if (timeline?.mode != Timeline.Mode.Live) {
-            timeline?.close()
-        }
-
-        if (needsDestroy) {
-            room.destroy()
         }
     }
 

@@ -44,6 +44,12 @@ interface NotificationCleaner {
     fun clearMessagesForThread(sessionId: SessionId, roomId: RoomId, threadId: ThreadId)
 
     /**
+     * Dismisses a room or thread notification if it still matches the version marked as read.
+     * A null [notificationVersion] matches notifications posted before versioning.
+     */
+    fun clearMessagesAfterRead(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?, notificationVersion: String?)
+
+    /**
      * Dismisses the notification of a single event.
      *
      * @param sessionId the session the event belongs to.

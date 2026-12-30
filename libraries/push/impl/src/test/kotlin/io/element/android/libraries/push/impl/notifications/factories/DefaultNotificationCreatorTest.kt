@@ -568,7 +568,6 @@ fun createNotificationCreator(
             context = context,
             actionIds = NotificationActionIds(buildMeta),
             stringProvider = FakeStringProvider(MARK_AS_READ_ACTION_TITLE),
-            clock = FakeSystemClock(),
         ),
         quickReplyActionFactory = QuickReplyActionFactory(
             context = context,
