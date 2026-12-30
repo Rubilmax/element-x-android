@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.push.impl.notifications
 
+import android.Manifest
 import android.graphics.Bitmap
 import coil3.ImageLoader
 import coil3.asImage
@@ -22,10 +23,13 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 class DefaultNotificationBitmapLoaderTest : RobolectricTest() {
     @Test
     fun `a slow contact photo is cancelled and the notification uses initials`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
         val avatar = anAvatarData(id = "@whatsapp_lid-1234567:example.org")
         val initials = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         var cancelled = false
@@ -43,12 +47,32 @@ class DefaultNotificationBitmapLoaderTest : RobolectricTest() {
             SuccessResult(initials.asImage(), request)
         }
         val loader = DefaultNotificationBitmapLoader(
-            context = RuntimeEnvironment.getApplication(),
+            context = context,
             initialsAvatarBitmapGenerator = FakeInitialsAvatarBitmapGenerator { _, _, _, _ -> initials },
             sdkIntProvider = mockk(),
         )
 
         assertThat(loader.getRoomBitmap(avatar, imageLoader, targetSize = 10)).isSameInstanceAs(initials)
         assertThat(cancelled).isTrue()
+    }
+
+    @Test
+    fun `without Contacts permission the notification only requests the initials bitmap`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).denyPermissions(Manifest.permission.READ_CONTACTS)
+        val initials = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val imageLoader = mockk<ImageLoader>()
+        coEvery { imageLoader.execute(any()) } coAnswers {
+            val request = firstArg<ImageRequest>()
+            assertThat(request.data).isSameInstanceAs(initials)
+            SuccessResult(initials.asImage(), request)
+        }
+        val loader = DefaultNotificationBitmapLoader(
+            context = context,
+            sdkIntProvider = mockk(),
+            initialsAvatarBitmapGenerator = FakeInitialsAvatarBitmapGenerator { _, _, _, _ -> initials },
+        )
+
+        assertThat(loader.getRoomBitmap(anAvatarData(), imageLoader, targetSize = 10)).isSameInstanceAs(initials)
     }
 }

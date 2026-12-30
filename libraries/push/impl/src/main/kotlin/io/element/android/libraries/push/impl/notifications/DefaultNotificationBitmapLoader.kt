@@ -8,10 +8,13 @@
 
 package io.element.android.libraries.push.impl.notifications
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -105,17 +108,20 @@ class DefaultNotificationBitmapLoader(
             .build()
         if (!path.isNullOrBlank()) return imageLoader.execute(request).image?.toBitmap()
 
-        // Contact fallback may need a homeserver profile request. Keep it off the notification's critical path after the deadline.
-        withTimeoutOrNull(CONTACT_PHOTO_TIMEOUT) {
-            imageLoader.execute(request).image?.toBitmap()
-        }?.let { return it }
+        val canReadContacts = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        if (canReadContacts) {
+            // Profile lookup is optional for notification delivery.
+            withTimeoutOrNull(CONTACT_PHOTO_TIMEOUT) {
+                imageLoader.execute(request).image?.toBitmap()
+            }?.let { return it }
+        }
 
         val initials = initialsAvatarBitmapGenerator.generateBitmap(
             size = targetSize.toInt(),
             avatarData = avatarData,
             useDarkTheme = isDarkTheme(),
         )
-        return imageLoader.execute(request.newBuilder().data(initials).build()).image?.toBitmap()
+        return initials?.let { imageLoader.execute(request.newBuilder().data(it).build()).image?.toBitmap() }
     }
 
     private companion object {
