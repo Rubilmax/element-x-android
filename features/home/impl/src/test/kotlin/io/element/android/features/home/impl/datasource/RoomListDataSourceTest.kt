@@ -19,8 +19,10 @@ import io.element.android.features.home.impl.spacefilters.aSpaceServiceFilter
 import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
+import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
@@ -249,6 +251,46 @@ class RoomListDataSourceTest {
             preferences.setRoomDraftTimestamp(older.roomId, null)
             assertThat(awaitItem()).isEqualTo(initialList)
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `draft previews recover from a failed read and disappear when the room cannot show a draft`() = runTest {
+        val joined = aRoomSummary(roomId = A_ROOM_ID)
+        val invited = aRoomSummary(roomId = A_ROOM_ID_2).let {
+            it.copy(info = it.info.copy(currentUserMembership = CurrentUserMembership.INVITED))
+        }
+        val allRooms = FakeDynamicRoomList(summaries = MutableStateFlow(listOf(joined, invited)))
+        val preferences = InMemorySessionPreferencesStore()
+        val client = FakeMatrixClient(roomListService = FakeRoomListService(allRooms = allRooms))
+        var storedDraft: Result<ComposerDraft?> = Result.failure(IllegalStateException("Draft data unavailable"))
+        client.givenGetRoomResult(joined.roomId, FakeBaseRoom(roomId = joined.roomId, loadComposerDraftLambda = { storedDraft }))
+
+        val previews = RoomDraftPreviews(client, preferences, backgroundScope).previews
+        preferences.setRoomDraftTimestamp(joined.roomId, 10)
+        preferences.setRoomDraftTimestamp(invited.roomId, 11)
+        runCurrent()
+        assertThat(previews.value).isEmpty()
+
+        storedDraft = Result.success(ComposerDraft("New draft", null, ComposerDraftType.NewMessage))
+        preferences.setRoomDraftTimestamp(joined.roomId, 12)
+        runCurrent()
+        assertThat(previews.value).containsExactly(joined.roomId, RoomDraftPreview("New draft", 12))
+
+        storedDraft = Result.success(ComposerDraft("  ", null, ComposerDraftType.NewMessage))
+        preferences.setRoomDraftTimestamp(joined.roomId, 13)
+        runCurrent()
+        assertThat(previews.value).isEmpty()
+
+        storedDraft = Result.success(ComposerDraft("Another draft", null, ComposerDraftType.NewMessage))
+        preferences.setRoomDraftTimestamp(joined.roomId, 14)
+        runCurrent()
+        assertThat(previews.value).containsKey(joined.roomId)
+
+        val replaced = joined.copy(info = joined.info.copy(successorRoom = SuccessorRoom(A_ROOM_ID_3, null)))
+        allRooms.summaries.value = listOf(replaced, invited)
+        runCurrent()
+        assertThat(previews.value).isEmpty()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
