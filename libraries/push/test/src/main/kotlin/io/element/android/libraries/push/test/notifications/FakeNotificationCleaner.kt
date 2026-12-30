@@ -23,6 +23,7 @@ class FakeNotificationCleaner(
     private val clearMembershipNotificationForSessionLambda: (SessionId) -> Unit = { lambdaError() },
     private val clearMembershipNotificationForRoomLambda: (SessionId, RoomId) -> Unit = { _, _ -> lambdaError() },
     private val clearReadRoomsNotificationsLambda: (SessionId) -> Unit = { lambdaError() },
+    private val clearMessagesAfterReadLambda: (SessionId, RoomId, ThreadId?, String?) -> Unit = { _, _, _, _ -> lambdaError() },
 ) : NotificationCleaner {
     override fun clearAllMessagesEvents(sessionId: SessionId) {
         clearAllMessagesEventsLambda(sessionId)
@@ -34,6 +35,10 @@ class FakeNotificationCleaner(
 
     override fun clearMessagesForThread(sessionId: SessionId, roomId: RoomId, threadId: ThreadId) {
         clearMessagesForThreadLambda(sessionId, roomId, threadId)
+    }
+
+    override fun clearMessagesAfterRead(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?, notificationVersion: String?) {
+        clearMessagesAfterReadLambda(sessionId, roomId, threadId, notificationVersion)
     }
 
     override fun clearEvent(sessionId: SessionId, eventId: EventId) {

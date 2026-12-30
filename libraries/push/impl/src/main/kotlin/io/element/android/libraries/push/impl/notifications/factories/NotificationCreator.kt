@@ -24,6 +24,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.di.annotations.ApplicationContext
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -34,6 +35,7 @@ import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.push.api.notifications.NotificationBitmapLoader
 import io.element.android.libraries.push.impl.R
+import io.element.android.libraries.push.impl.notifications.NotificationBroadcastReceiver
 import io.element.android.libraries.push.impl.notifications.RoomEventGroupInfo
 import io.element.android.libraries.push.impl.notifications.channels.NotificationChannels
 import io.element.android.libraries.push.impl.notifications.debug.annotateForDebug
@@ -49,6 +51,7 @@ import io.element.android.libraries.push.impl.notifications.shortcut.createShort
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.appnavstate.api.ROOM_OPENED_FROM_NOTIFICATION
 import io.element.android.services.toolbox.api.strings.StringProvider
+import java.util.UUID
 
 interface NotificationCreator {
     /**
@@ -206,6 +209,12 @@ class DefaultNotificationCreator(
         messagingStyle.conversationTitle = createConversationTitle(roomInfo, threadId)
         val newEvents = messagingStyle.filterOutAlreadyDisplayedEvents(events)
         messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
+        val latestIncomingEventId = messagingStyle.messages.asReversed().asSequence()
+            .filter { it.person != null && it.extras.containsKey(MESSAGE_EVENT_ID) }
+            .maxByOrNull { it.timestamp }
+            ?.extras?.getString(MESSAGE_EVENT_ID)
+            ?.let(::EventId)
+        val notificationVersion = UUID.randomUUID().toString()
         return builder
             .setCategory(category)
             .setNumber(events.size)
@@ -231,7 +240,8 @@ class DefaultNotificationCreator(
                 }
             )
             // Mark room/thread as read
-            .addAction(markAsReadActionFactory.create(roomInfo, threadId))
+            .addExtras(Bundle().apply { putString(NotificationBroadcastReceiver.KEY_NOTIFICATION_VERSION, notificationVersion) })
+            .addAction(markAsReadActionFactory.create(roomInfo, latestIncomingEventId, threadId, notificationVersion))
             .setContentIntent(openIntent)
             .setLargeIcon(largeIcon)
             .setDeleteIntent(pendingIntentFactory.createDismissRoomPendingIntent(roomInfo.sessionId, roomInfo.roomId))

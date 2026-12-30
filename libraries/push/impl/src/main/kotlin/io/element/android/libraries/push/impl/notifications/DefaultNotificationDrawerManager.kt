@@ -163,6 +163,14 @@ class DefaultNotificationDrawerManager(
         clearSummaryNotificationIfNeeded(sessionId)
     }
 
+    override fun clearMessagesAfterRead(sessionId: SessionId, roomId: RoomId, threadId: ThreadId?, notificationVersion: String?) {
+        val tag = NotificationCreator.messageTag(roomId, threadId)
+        val id = NotificationIdProvider.getRoomMessagesNotificationId(sessionId)
+        if (notificationDisplayer.cancelReadNotification(tag, id, notificationVersion)) {
+            clearSummaryNotificationIfNeeded(sessionId)
+        }
+    }
+
     override fun clearMembershipNotificationForSession(sessionId: SessionId) {
         activeNotificationsProvider.getMembershipNotificationForSession(sessionId)
             .forEach { notificationDisplayer.cancelNotification(it.tag, it.id) }

@@ -34,6 +34,11 @@ class FakeNotificationDisplayer(
         return cancelNotificationResult(tag, id)
     }
 
+    override fun cancelReadNotification(tag: String, id: Int, notificationVersion: String?): Boolean {
+        cancelNotification(tag, id)
+        return true
+    }
+
     override fun displayDiagnosticNotification(notification: Notification): Boolean {
         return displayDiagnosticNotificationResult(notification)
     }
