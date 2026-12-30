@@ -26,7 +26,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
 internal fun ContactPhotosPreference(state: PermissionsState) {
-    val opensSettings = state.permissionGranted || (state.permissionAlreadyAsked && !state.shouldShowRationale)
+    val opensSettings = state.permissionGranted || state.permissionAlreadyAsked && !state.shouldShowRationale
     ListItem(
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
         supportingContent = { Text(stringResource(R.string.screen_settings_bridge_contact_photos_description)) },
@@ -43,7 +43,7 @@ internal fun ContactPhotosPreference(state: PermissionsState) {
     }
 }
 
-internal class ContactPhotosPreferencePreviewParam : PreviewParameterProvider<PermissionsState> {
+internal class ContactPhotosPermissionsStatePreviewParam : PreviewParameterProvider<PermissionsState> {
     override val values = sequenceOf(false, true).map { granted ->
         PermissionsState(
             permission = Manifest.permission.READ_CONTACTS,
@@ -59,6 +59,6 @@ internal class ContactPhotosPreferencePreviewParam : PreviewParameterProvider<Pe
 
 @PreviewsDayNight
 @Composable
-internal fun ContactPhotosPreferencePreview(@PreviewParameter(ContactPhotosPreferencePreviewParam::class) state: PermissionsState) = ElementPreview {
+internal fun ContactPhotosPreferencePreview(@PreviewParameter(ContactPhotosPermissionsStatePreviewParam::class) state: PermissionsState) = ElementPreview {
     ContactPhotosPreference(state)
 }

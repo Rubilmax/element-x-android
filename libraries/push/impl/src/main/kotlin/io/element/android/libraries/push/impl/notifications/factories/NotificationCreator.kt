@@ -212,7 +212,8 @@ class DefaultNotificationCreator(
         val latestIncomingEventId = messagingStyle.messages.asReversed().asSequence()
             .filter { it.person != null && it.extras.containsKey(MESSAGE_EVENT_ID) }
             .maxByOrNull { it.timestamp }
-            ?.extras?.getString(MESSAGE_EVENT_ID)
+            ?.extras
+            ?.getString(MESSAGE_EVENT_ID)
             ?.let(::EventId)
         val notificationVersion = UUID.randomUUID().toString()
         return builder

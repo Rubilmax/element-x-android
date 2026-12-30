@@ -311,6 +311,10 @@ Compose:
       - LocalSdkIntVersionProvider
       - LocalTimelineEventRendererConfig
       - LocalMentionDisplayNames
+      # Avatar requests use the active session loader and react to Contacts permission changes.
+      - LocalAvatarImageLoader
+      - LocalContactPhotosEnabled
+      - LocalContactsPermissionState
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

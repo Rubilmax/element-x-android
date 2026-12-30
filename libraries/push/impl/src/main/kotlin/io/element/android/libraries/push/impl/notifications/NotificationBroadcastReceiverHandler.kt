@@ -130,8 +130,8 @@ class NotificationBroadcastReceiverHandler(
         val room = client.getJoinedRoom(roomId) ?: return
         room.use {
             val timeline = if (threadId != null) {
-                room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrElse {
-                    Timber.e(it, "Failed to get thread $threadId in room $roomId")
+                room.createTimeline(CreateTimelineParams.Threaded(threadId)).getOrElse { error ->
+                    Timber.e(error, "Failed to get thread $threadId in room $roomId")
                     return
                 }
             } else {
@@ -158,8 +158,8 @@ class NotificationBroadcastReceiverHandler(
                     }
                 }
                 notificationCleaner.clearMessagesAfterRead(sessionId, roomId, threadId, notificationVersion)
-            }.onFailure {
-                Timber.e(it, "Failed to mark room $roomId as read with receipt type $receiptType")
+            }.onFailure { error ->
+                Timber.e(error, "Failed to mark room $roomId as read with receipt type $receiptType")
             }
         }
     }

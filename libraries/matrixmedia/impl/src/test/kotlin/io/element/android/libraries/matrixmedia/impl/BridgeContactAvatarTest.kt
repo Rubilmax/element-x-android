@@ -280,6 +280,31 @@ class BridgeContactAvatarTest : RobolectricTest() {
         coVerify(exactly = 1) { matrixClient.getBridgeUserProfile(user) }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a stale saved profile serves its photo while the bridge refresh runs`() = runTest {
+        val user = UserId("@whatsapp_lid-1234567:example.org")
+        var now = 1_000L
+        val cache = BridgeAvatarProfileCache(temporaryFolder.newFolder()) { now }
+        cache.put(user, BridgeUserProfile(null, listOf("tel:$PHONE")))
+        now += 360_000
+        val refreshedProfile = CompletableDeferred<BridgeUserProfile>()
+        coEvery { matrixClient.getBridgeUserProfile(user) } coAnswers { refreshedProfile.await() }
+        phoneResults(arrayOf(1L, "content://cached", PHONE, PHONE))
+        val resolver = BridgeContactAvatarResolver(matrixClient, contacts, cache, backgroundScope)
+        val avatar = anAvatarData(id = user.value)
+
+        assertThat(resolver.resolveUrl(avatar)).isEqualTo("content://cached")
+        runCurrent()
+        coVerify(exactly = 1) { matrixClient.getBridgeUserProfile(user) }
+        assertThat(resolver.resolveUrl(avatar)).isEqualTo("content://cached")
+
+        refreshedProfile.complete(BridgeUserProfile("mxc://example.org/refreshed", emptyList()))
+        runCurrent()
+        assertThat(resolver.resolveUrl(avatar)).isEqualTo("mxc://example.org/refreshed")
+        assertThat(cache.get(user)?.needsRefresh).isFalse()
+    }
+
     @Test
     fun `bridge identifiers expire from the disk cache after a day`() {
         val user = UserId("@telegram_123:example.org")

@@ -69,7 +69,7 @@ private val INITIAL_VISIBLE_RANGE = 0 until PAGE_SIZE
 internal fun IntRange.withRoomPrefetch(): IntRange = if (isEmpty()) {
     this
 } else {
-    (first - ROOM_PREFETCH_COUNT).coerceAtLeast(0)..(last + ROOM_PREFETCH_COUNT)
+    (first - ROOM_PREFETCH_COUNT).coerceAtLeast(0)..last + ROOM_PREFETCH_COUNT
 }
 
 @Inject
@@ -153,9 +153,9 @@ class RoomListDataSource(
         launch { receiptStore.observe(_roomSummariesFlow, receiptRange) }
         launch { subscribeToVisibleRooms() }
         val allRooms = roomListService.allRooms.summaries
-        val allRoomChanges = allRooms.map { Unit }.onStart { if (allRooms.replayCache.isEmpty()) emit(Unit) }
+        val allRoomChanges = allRooms.onStart { if (allRooms.replayCache.isEmpty()) emit(emptyList()) }
         var firstUpdate = true
-        combine(roomList.summaries, allRoomChanges, filters, roomDraftPreviews.previews) { _, _, _, _ -> Unit }
+        combine(roomList.summaries, allRoomChanges, filters, roomDraftPreviews.previews) { _, _, _, _ -> }
             .conflate()
             .flowOn(coroutineDispatchers.computation)
             .collect {
@@ -214,7 +214,7 @@ class RoomListDataSource(
             .onEach {
                 roomList.rebuildSummaries()
                 val drafts = roomDraftPreviews.previews.value
-                roomListService.allRooms.rebuildSummaries { it.info.isFavorite || it.draftPreview(drafts) != null }
+                roomListService.allRooms.rebuildSummaries { room -> room.info.isFavorite || room.draftPreview(drafts) != null }
             }
             .launchIn(sessionCoroutineScope)
     }

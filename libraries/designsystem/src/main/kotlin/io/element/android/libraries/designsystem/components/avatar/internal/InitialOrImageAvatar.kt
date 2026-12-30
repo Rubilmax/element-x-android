@@ -28,7 +28,7 @@ internal fun InitialOrImageAvatar(
     val canLoadContactPhoto = !hideAvatarImage && !hasImage && (avatarData.id.startsWith('@') || avatarData.id.startsWith('!')) &&
         contactPhotosEnabled()
     when {
-        hideAvatarImage || (!hasImage && !canLoadContactPhoto) -> InitialLetterAvatar(
+        hideAvatarImage || !hasImage && !canLoadContactPhoto -> InitialLetterAvatar(
             avatarData = avatarData,
             avatarShape = avatarShape,
             forcedAvatarSize = forcedAvatarSize,

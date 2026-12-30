@@ -193,7 +193,8 @@ class RustMatrixClientTest {
 
             val request = server.takeRequest()
             assertThat(request.requestUrl?.pathSegments)
-                .containsExactly("matrix", "_matrix", "client", "v3", "user", A_USER_ID.value, "rooms", A_ROOM_ID.value, "tags").inOrder()
+                .containsExactly("matrix", "_matrix", "client", "v3", "user", A_USER_ID.value, "rooms", A_ROOM_ID.value, "tags")
+                .inOrder()
             assertThat(request.getHeader("Authorization")).isEqualTo("Bearer ${session.accessToken}")
             client.destroy()
         }

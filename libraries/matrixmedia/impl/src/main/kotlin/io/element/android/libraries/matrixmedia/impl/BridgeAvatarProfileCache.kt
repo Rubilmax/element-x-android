@@ -59,7 +59,9 @@ internal class BridgeAvatarProfileCache(
         entries.put(userId.value, entry)
         val currentKeys = entries.keys().asSequence().toList()
         val freshKeys = currentKeys.filter { entries.optJSONObject(it)?.isFresh(now) == true }
-            .sortedByDescending { entries.getJSONObject(it).getLong("time") }.take(MAX_PROFILES).toSet()
+            .sortedByDescending { entries.getJSONObject(it).getLong("time") }
+            .take(MAX_PROFILES)
+            .toSet()
         currentKeys.filterNot { it in freshKeys }.forEach(entries::remove)
         runCatchingExceptions {
             val stream = file.startWrite()

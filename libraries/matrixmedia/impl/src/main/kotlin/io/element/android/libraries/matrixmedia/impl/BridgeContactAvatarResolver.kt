@@ -17,7 +17,6 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.bridgeNetwork
 import io.element.android.libraries.matrix.api.user.BridgeUserProfile
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -88,7 +87,7 @@ internal class BridgeContactAvatarResolver(
             if (stored != null) {
                 cacheProfile(userId, stored.profile)
                 if (stored.needsRefresh) {
-                    refreshScope?.launch(Dispatchers.IO) {
+                    refreshScope?.launch {
                         if (client.isShuttingDown || !contactPhotos.canReadContacts()) return@launch
                         val profile = client.getBridgeUserProfile(userId) ?: return@launch
                         lock.withLock { storeProfile(userId, profile) }
