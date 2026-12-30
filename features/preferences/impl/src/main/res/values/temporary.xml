@@ -2,4 +2,6 @@
 <resources>
     <string name="screen_media_settings_title">Media management</string>
     <string name="screen_media_settings_automatic_download_description">Default for newly joined rooms. Decrypted photos and videos go to shared folders under DCIM/Element X, where apps like Google Photos or Immich can back them up.</string>
+    <string name="screen_settings_bridge_contact_photos_title">Bridge contact photos</string>
+    <string name="screen_settings_bridge_contact_photos_description">Use photos from your device contacts when a bridge contact has no photo and a phone number or email matches.</string>
 </resources>

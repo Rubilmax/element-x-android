@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
+import io.element.android.libraries.designsystem.components.avatar.contactPhotosEnabled
 
 @Composable
 internal fun InitialOrImageAvatar(
@@ -23,8 +24,11 @@ internal fun InitialOrImageAvatar(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    val hasImage = !avatarData.url.isNullOrBlank()
+    val canLoadContactPhoto = !hideAvatarImage && !hasImage && (avatarData.id.startsWith('@') || avatarData.id.startsWith('!')) &&
+        contactPhotosEnabled()
     when {
-        avatarData.url.isNullOrBlank() || hideAvatarImage -> InitialLetterAvatar(
+        hideAvatarImage || (!hasImage && !canLoadContactPhoto) -> InitialLetterAvatar(
             avatarData = avatarData,
             avatarShape = avatarShape,
             forcedAvatarSize = forcedAvatarSize,

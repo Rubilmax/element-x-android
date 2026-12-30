@@ -56,6 +56,7 @@ import io.element.android.libraries.matrix.api.scanner.ContentScanner
 import io.element.android.libraries.matrix.api.search.SearchBackfillStrategy
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.matrix.api.user.BridgeUserProfile
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
@@ -597,7 +598,7 @@ class RustMatrixClient(
 
     override suspend fun getRoomBridges(roomInfo: RoomInfo): List<BridgeRoomInfo>? = bridgeInfoFetcher.getRoomBridges(roomInfo)
 
-    override suspend fun getBridgeUserIdentifiers(userId: UserId): List<String> = bridgeInfoFetcher.getBridgeUserIdentifiers(userId)
+    override suspend fun getBridgeUserProfile(userId: UserId): BridgeUserProfile? = bridgeInfoFetcher.getBridgeUserProfile(userId)
 
     override suspend fun getUserProfile(): Result<MatrixUser> = getProfile(sessionId)
         .onSuccess { matrixUser ->

@@ -46,6 +46,7 @@ import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.user.BridgeUserProfile
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
@@ -236,8 +237,10 @@ interface MatrixClient {
     /** The remote conversations advertised by this room's state, or null if the state could not be verified. */
     suspend fun getRoomBridges(roomInfo: RoomInfo): List<BridgeRoomInfo>?
 
-    /** Remote contact identifiers published on a bridge user's profile. */
-    suspend fun getBridgeUserIdentifiers(userId: UserId): List<String>
+    /** Fetches the avatar and remote contact identifiers published on a bridge user's profile. */
+    suspend fun getBridgeUserProfile(userId: UserId): BridgeUserProfile?
+
+    suspend fun getBridgeUserIdentifiers(userId: UserId): List<String> = getBridgeUserProfile(userId)?.identifiers.orEmpty()
 
     /**
      * Searches the homeserver's user directory.

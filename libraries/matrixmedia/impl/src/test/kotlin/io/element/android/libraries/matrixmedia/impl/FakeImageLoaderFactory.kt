@@ -8,18 +8,18 @@
 package io.element.android.libraries.matrixmedia.impl
 
 import coil3.ImageLoader
-import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeImageLoaderFactory(
     private val newImageLoaderLambda: () -> ImageLoader = { lambdaError() },
-    private val newMatrixImageLoaderLambda: (MatrixMediaLoader) -> ImageLoader = { lambdaError() },
+    private val newMatrixImageLoaderLambda: (MatrixClient) -> ImageLoader = { lambdaError() },
 ) : ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader {
         return newImageLoaderLambda()
     }
 
-    override fun newImageLoader(matrixMediaLoader: MatrixMediaLoader): ImageLoader {
-        return newMatrixImageLoaderLambda(matrixMediaLoader)
+    override fun newImageLoader(client: MatrixClient): ImageLoader {
+        return newMatrixImageLoaderLambda(client)
     }
 }

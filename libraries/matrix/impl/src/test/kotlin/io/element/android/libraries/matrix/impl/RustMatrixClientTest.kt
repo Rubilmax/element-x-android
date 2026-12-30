@@ -55,6 +55,8 @@ import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
@@ -63,6 +65,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -79,6 +82,7 @@ import org.matrix.rustcomponents.sdk.SyncService
 import org.matrix.rustcomponents.sdk.TagInfo
 import org.matrix.rustcomponents.sdk.TagName
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 private const val AN_ACCOUNT_DATA_EVENT_TYPE = "org.example.custom"
 private const val AN_ACCOUNT_DATA_CONTENT = """{"key":"value"}"""
@@ -129,6 +133,26 @@ class RustMatrixClientTest {
             assertThat(server.requestCount).isEqualTo(1)
             assertThat(client.getBridgeUserIdentifiers(A_USER_ID_2)).isEmpty()
             assertThat(client.getRoomBridges(roomInfo)).isNull()
+            client.destroy()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a pending bridge profile lookup can be cancelled before the server replies`() = runTest {
+        MockWebServer().use { server ->
+            val client = createRustMatrixClient(client = FakeFfiClient(homeserver = server.url("/").toString()))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+
+            val profile = async { client.getBridgeUserProfile(A_USER_ID_2) }
+            runCurrent()
+            assertThat(server.takeRequest(2, TimeUnit.SECONDS)).isNotNull()
+            assertThat(profile.isActive).isTrue()
+            profile.cancelAndJoin()
+            assertThat(profile.isCancelled).isTrue()
+
+            server.enqueue(MockResponse().setBody("""{"com.beeper.bridge.identifiers":["tel:+12025550123"]}"""))
+            assertThat(client.getBridgeUserIdentifiers(A_USER_ID_2)).containsExactly("tel:+12025550123")
             client.destroy()
         }
     }

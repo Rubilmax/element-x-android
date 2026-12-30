@@ -14,7 +14,7 @@ import io.element.android.libraries.matrixmedia.api.MediaRequestData
 
 internal fun AvatarData.toMediaRequestData(): MediaRequestData {
     return MediaRequestData(
-        source = url?.let { MediaSource(it) },
+        source = url?.takeIf(String::isNotBlank)?.let(::MediaSource),
         kind = MediaRequestData.Kind.Thumbnail(AVATAR_THUMBNAIL_SIZE_IN_PIXEL)
     )
 }

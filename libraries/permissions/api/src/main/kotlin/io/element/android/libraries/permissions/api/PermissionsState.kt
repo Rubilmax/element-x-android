@@ -8,6 +8,10 @@
 
 package io.element.android.libraries.permissions.api
 
+import androidx.compose.runtime.compositionLocalOf
+
+val LocalContactsPermissionState = compositionLocalOf<PermissionsState?> { null }
+
 data class PermissionsState(
     // For instance Manifest.permission.POST_NOTIFICATIONS
     val permission: String,

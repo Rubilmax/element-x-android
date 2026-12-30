@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +53,8 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.colors.AvatarColorsProvider
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.designsystem.components.avatar.LocalAvatarImageLoader
+import io.element.android.libraries.designsystem.components.avatar.contactPhotosEnabled
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
@@ -106,7 +109,6 @@ fun rememberLocationPinBitmap(variant: PinVariant): ImageBitmap? {
     val context = LocalContext.current
     val density = LocalDensity.current
     val colors = pinColors(variant)
-    val cacheKey = rememberCacheKey(variant)
     val resources = LocalResources.current
 
     return if (LocalInspectionMode.current) {
@@ -115,22 +117,27 @@ fun rememberLocationPinBitmap(variant: PinVariant): ImageBitmap? {
         val avatarImage = ResourcesCompat.getDrawable(resources, CommonDrawables.sample_avatar, context.theme)?.toBitmap()?.asImage()
         LocationPinRenderer.renderPin(variant, colors, dimensions, avatarImage).asImageBitmap()
     } else {
-        produceState<ImageBitmap?>(initialValue = null, cacheKey) {
-            val imageLoader = SingletonImageLoader.get(context)
-            val memoryCacheKey = MemoryCache.Key(cacheKey)
-            val cached = imageLoader.memoryCache?.get(memoryCacheKey)
-            if (cached != null) {
-                value = cached.image.toBitmap().asImageBitmap()
-            } else {
-                val dimensions = PinDimensions(density)
-                val bitmap = with(LocationPinRenderer) {
-                    val avatarImage = loadAvatarImage(variant, context, imageLoader)
-                    renderPin(variant, colors, dimensions, avatarImage)
+        val imageLoader = LocalAvatarImageLoader.current ?: SingletonImageLoader.get(context)
+        val cacheKey = rememberCacheKey(variant)
+        val hasRemotePhoto = variant is PinVariant.UserLocation && !variant.avatarData.url.isNullOrBlank()
+        val canUseContactPhoto = variant is PinVariant.UserLocation && !hasRemotePhoto && contactPhotosEnabled()
+        key(imageLoader, cacheKey, canUseContactPhoto) {
+            produceState<ImageBitmap?>(initialValue = null) {
+                val memoryCache = imageLoader.memoryCache.takeUnless { canUseContactPhoto }
+                val cached = memoryCache?.get(cacheKey)
+                if (cached != null) {
+                    value = cached.image.toBitmap().asImageBitmap()
+                } else {
+                    val dimensions = PinDimensions(density)
+                    val bitmap = with(LocationPinRenderer) {
+                        val avatarImage = if (hasRemotePhoto || canUseContactPhoto) loadAvatarImage(variant, context, imageLoader) else null
+                        renderPin(variant, colors, dimensions, avatarImage)
+                    }
+                    memoryCache?.set(cacheKey, MemoryCache.Value(bitmap.asImage()))
+                    value = bitmap.asImageBitmap()
                 }
-                imageLoader.memoryCache?.set(memoryCacheKey, MemoryCache.Value(bitmap.asImage()))
-                value = bitmap.asImageBitmap()
-            }
-        }.value
+            }.value
+        }
     }
 }
 
@@ -426,7 +433,7 @@ internal fun LocationPinPreview() = ElementPreview {
 }
 
 @Composable
-private fun rememberCacheKey(variant: PinVariant): String {
+private fun rememberCacheKey(variant: PinVariant): MemoryCache.Key {
     val isLightTheme = ElementTheme.isLightTheme
     val density = LocalDensity.current.density
     return remember(isLightTheme, density, variant) {
@@ -435,6 +442,8 @@ private fun rememberCacheKey(variant: PinVariant): String {
             PinVariant.StaleLocation -> "pin_stale"
             is PinVariant.UserLocation -> "pin_user_${variant.avatarData.id}_${variant.isLive}"
         }
-        "${pinVariant}_{$isLightTheme}_{$density}"
+        val userAvatar = (variant as? PinVariant.UserLocation)?.avatarData
+        val avatarExtras = userAvatar?.let { mapOf("url" to it.url.orEmpty(), "name" to it.name.orEmpty()) }.orEmpty()
+        MemoryCache.Key("${pinVariant}_{$isLightTheme}_{$density}", avatarExtras)
     }
 }

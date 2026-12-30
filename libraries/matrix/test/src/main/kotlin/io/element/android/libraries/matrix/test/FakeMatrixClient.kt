@@ -44,6 +44,7 @@ import io.element.android.libraries.matrix.api.search.MessageSearchService
 import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.user.BridgeUserProfile
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -232,7 +233,7 @@ class FakeMatrixClient(
 
     override suspend fun getRoomBridges(roomInfo: RoomInfo) = roomBridgesResult()
 
-    override suspend fun getBridgeUserIdentifiers(userId: UserId) = bridgeUserIdentifiers
+    override suspend fun getBridgeUserProfile(userId: UserId) = BridgeUserProfile(avatarUrl = null, identifiers = bridgeUserIdentifiers)
 
     override suspend fun searchUsers(searchTerm: String, limit: Long): Result<MatrixSearchUserResults> {
         return searchUserResults[searchTerm] ?: Result.failure(IllegalStateException("No response defined for $searchTerm"))

@@ -26,6 +26,12 @@ import org.junit.Test
 
 class AvatarDataFetcherFactoryTest {
     @Test
+    fun `a blank avatar URL has no shared memory cache key`() {
+        val key = AvatarDataKeyer().key(anAvatarData(url = " "), Options(mockk()))
+        assertThat(key).isNull()
+    }
+
+    @Test
     fun `create - with mxc returns CoilMediaFetcher`() {
         val factory = AvatarDataFetcherFactory(matrixMediaLoader = FakeMatrixMediaLoader())
 

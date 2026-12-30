@@ -18,12 +18,12 @@ import coil3.svg.SvgDecoder
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.di.annotations.ApplicationContext
-import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrix.api.MatrixClient
 import okhttp3.OkHttpClient
 
 interface ImageLoaderFactory {
     fun newImageLoader(): ImageLoader
-    fun newImageLoader(matrixMediaLoader: MatrixMediaLoader): ImageLoader
+    fun newImageLoader(client: MatrixClient): ImageLoader
 }
 
 @ContributesBinding(AppScope::class)
@@ -46,7 +46,7 @@ class DefaultImageLoaderFactory(
             .build()
     }
 
-    override fun newImageLoader(matrixMediaLoader: MatrixMediaLoader): ImageLoader {
+    override fun newImageLoader(client: MatrixClient): ImageLoader {
         return ImageLoader.Builder(context)
             .components {
                 add(okHttpNetworkFetcherFactory)
@@ -60,8 +60,8 @@ class DefaultImageLoaderFactory(
                 }
                 add(AvatarDataKeyer())
                 add(MediaRequestDataKeyer())
-                add(AvatarDataFetcherFactory(matrixMediaLoader))
-                add(MediaRequestDataFetcherFactory(matrixMediaLoader))
+                add(AvatarDataFetcherFactory(client.matrixMediaLoader, BridgeContactAvatarResolver(client, DeviceContactPhotos(context))))
+                add(MediaRequestDataFetcherFactory(client.matrixMediaLoader))
             }
             .build()
     }

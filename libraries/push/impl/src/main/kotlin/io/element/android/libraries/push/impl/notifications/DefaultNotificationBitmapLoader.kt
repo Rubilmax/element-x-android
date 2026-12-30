@@ -29,7 +29,9 @@ import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import io.element.android.libraries.push.api.notifications.NotificationBitmapLoader
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 @ContributesBinding(AppScope::class)
 class DefaultNotificationBitmapLoader(
@@ -88,22 +90,35 @@ class DefaultNotificationBitmapLoader(
         targetSize: Long
     ): Bitmap? {
         val path = avatarData.url
-        val data = if (path != null) {
+        val data = if (!path.isNullOrBlank()) {
             MediaRequestData(
                 source = MediaSource(path),
                 kind = MediaRequestData.Kind.Thumbnail(targetSize),
             )
         } else {
-            initialsAvatarBitmapGenerator.generateBitmap(
-                size = targetSize.toInt(),
-                avatarData = avatarData,
-                useDarkTheme = isDarkTheme(),
-            )
+            avatarData
         }
-        val imageRequest = ImageRequest.Builder(context)
+        val request = ImageRequest.Builder(context)
             .data(data)
+            .size(targetSize.toInt())
             .transformations(CircleCropTransformation())
             .build()
-        return imageLoader.execute(imageRequest).image?.toBitmap()
+        if (!path.isNullOrBlank()) return imageLoader.execute(request).image?.toBitmap()
+
+        // Contact fallback may need a homeserver profile request. Keep it off the notification's critical path after the deadline.
+        withTimeoutOrNull(CONTACT_PHOTO_TIMEOUT) {
+            imageLoader.execute(request).image?.toBitmap()
+        }?.let { return it }
+
+        val initials = initialsAvatarBitmapGenerator.generateBitmap(
+            size = targetSize.toInt(),
+            avatarData = avatarData,
+            useDarkTheme = isDarkTheme(),
+        )
+        return imageLoader.execute(request.newBuilder().data(initials).build()).image?.toBitmap()
+    }
+
+    private companion object {
+        val CONTACT_PHOTO_TIMEOUT = 500.milliseconds
     }
 }

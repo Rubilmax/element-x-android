@@ -18,12 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
+import io.element.android.libraries.designsystem.components.avatar.LocalAvatarImageLoader
 import timber.log.Timber
 import kotlin.io.encoding.Base64
 
@@ -41,6 +44,7 @@ internal fun ImageAvatar(
     }
     SubcomposeAsyncImage(
         model = avatarData,
+        imageLoader = LocalAvatarImageLoader.current ?: SingletonImageLoader.get(LocalContext.current),
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier
@@ -51,11 +55,10 @@ internal fun ImageAvatar(
         when (val state = collectedState) {
             is AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
             is AsyncImagePainter.State.Error -> {
-                SideEffect {
-                    Timber.e(
-                        state.result.throwable,
-                        "Error loading avatar $state\n${state.result}"
-                    )
+                if (!avatarData.url.isNullOrBlank()) {
+                    SideEffect {
+                        Timber.e(state.result.throwable, "Error loading avatar")
+                    }
                 }
                 ThumbnailOrInitialLetterAvatar(
                     avatarData = avatarData,

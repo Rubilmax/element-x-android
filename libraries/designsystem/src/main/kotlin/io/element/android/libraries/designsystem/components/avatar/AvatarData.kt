@@ -8,10 +8,26 @@
 
 package io.element.android.libraries.designsystem.components.avatar
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import coil3.ImageLoader
 import io.element.android.libraries.core.data.tryOrNull
 import java.text.BreakIterator
+
+val LocalAvatarImageLoader = compositionLocalOf<ImageLoader?> { null }
+val LocalContactPhotosEnabled = compositionLocalOf<Boolean?> { null }
+
+@Composable
+internal fun contactPhotosEnabled(): Boolean {
+    return LocalContactPhotosEnabled.current
+        ?: (ContextCompat.checkSelfPermission(LocalContext.current, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
+}
 
 @Immutable
 data class AvatarData(

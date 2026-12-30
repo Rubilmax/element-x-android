@@ -10,8 +10,11 @@
 
 package io.element.android.appnav
 
+import android.Manifest
 import android.os.Parcelable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -31,10 +34,14 @@ import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.architecture.createNode
 import io.element.android.libraries.architecture.inputs
+import io.element.android.libraries.designsystem.components.avatar.LocalAvatarImageLoader
+import io.element.android.libraries.designsystem.components.avatar.LocalContactPhotosEnabled
 import io.element.android.libraries.di.DependencyInjectionGraphOwner
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrixmedia.api.ImageLoaderHolder
+import io.element.android.libraries.permissions.api.LocalContactsPermissionState
+import io.element.android.libraries.permissions.api.PermissionsPresenter
 import kotlinx.parcelize.Parcelize
 
 /**
@@ -49,6 +56,7 @@ class LoggedInAppScopeFlowNode(
     @Assisted plugins: List<Plugin>,
     sessionGraphFactory: SessionGraphFactory,
     private val imageLoaderHolder: ImageLoaderHolder,
+    permissionsPresenterFactory: PermissionsPresenter.Factory,
 ) : ParentNode<LoggedInAppScopeFlowNode.NavTarget>(
     navModel = PermanentNavModel(
         navTargets = setOf(NavTarget),
@@ -64,6 +72,7 @@ class LoggedInAppScopeFlowNode(
     }
 
     private val callback: Callback = callback()
+    private val contactsPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.READ_CONTACTS)
 
     @Parcelize
     object NavTarget : Parcelable
@@ -105,9 +114,17 @@ class LoggedInAppScopeFlowNode(
 
     @Composable
     override fun View(modifier: Modifier) {
-        Children(
-            navModel = navModel,
-            modifier = modifier,
-        )
+        val contactsPermissionState = contactsPermissionPresenter.present()
+        val avatarImageLoader = remember(inputs.matrixClient) { imageLoaderHolder.get(inputs.matrixClient) }
+        CompositionLocalProvider(
+            LocalAvatarImageLoader provides avatarImageLoader,
+            LocalContactsPermissionState provides contactsPermissionState,
+            LocalContactPhotosEnabled provides contactsPermissionState.permissionGranted,
+        ) {
+            Children(
+                navModel = navModel,
+                modifier = modifier,
+            )
+        }
     }
 }

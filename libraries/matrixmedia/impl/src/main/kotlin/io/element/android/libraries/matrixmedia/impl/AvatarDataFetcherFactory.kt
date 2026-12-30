@@ -16,7 +16,8 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 
 internal class AvatarDataFetcherFactory(
-    private val matrixMediaLoader: MatrixMediaLoader
+    private val matrixMediaLoader: MatrixMediaLoader,
+    private val bridgeContactAvatarResolver: BridgeContactAvatarResolver? = null,
 ) : Fetcher.Factory<AvatarData> {
     override fun create(
         data: AvatarData,
@@ -24,7 +25,12 @@ internal class AvatarDataFetcherFactory(
         imageLoader: ImageLoader
     ): Fetcher? {
         return when {
-            data.url == null -> null
+            data.url.isNullOrBlank() -> bridgeContactAvatarResolver?.let { resolver ->
+                Fetcher {
+                    val url = resolver.resolve(data) ?: return@Fetcher null
+                    create(data.copy(url = url), options, imageLoader)?.fetch()
+                }
+            }
             data.url?.startsWith("mxc") == true -> CoilMediaFetcher(
                 mediaLoader = matrixMediaLoader,
                 mediaData = data.toMediaRequestData(),

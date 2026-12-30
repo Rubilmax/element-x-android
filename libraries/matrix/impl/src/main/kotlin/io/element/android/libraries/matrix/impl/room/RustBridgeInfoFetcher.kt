@@ -10,6 +10,7 @@ package io.element.android.libraries.matrix.impl.room
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.BridgeRoomInfo
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.user.BridgeUserProfile
 import io.element.android.libraries.matrix.impl.util.RustHomeserverHttpClient
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -31,10 +32,12 @@ internal class RustBridgeInfoFetcher(
         }
     }
 
-    suspend fun getBridgeUserIdentifiers(userId: UserId): List<String> = homeserverHttpClient.get("profile", userId.value) { body ->
+    suspend fun getBridgeUserProfile(userId: UserId): BridgeUserProfile? = homeserverHttpClient.get("profile", userId.value) { body ->
         val profile = Json.decodeFromStream<JsonObject>(body.byteStream())
-        (profile["com.beeper.bridge.identifiers"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
-    }.orEmpty()
+        val identifiers = (profile["com.beeper.bridge.identifiers"] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
+        BridgeUserProfile(avatarUrl = profile.string("avatar_url"), identifiers = identifiers)
+    }
 }
 
 internal fun parseRoomBridges(events: Sequence<JsonObject>, roomCreators: Set<String>): List<BridgeRoomInfo> {
