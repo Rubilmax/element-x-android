@@ -35,16 +35,19 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -58,9 +61,16 @@ import kotlin.time.Duration.Companion.seconds
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter as MatrixRoomListFilter
 
 private const val PAGE_SIZE = 20
-private const val EXTENDED_VISIBILITY_RANGE_SIZE = 40
+private const val ROOM_PREFETCH_COUNT = 20
 private const val SUBSCRIBE_TO_VISIBLE_ROOMS_DEBOUNCE_IN_MILLIS = 300L
 private const val PAGINATION_THRESHOLD = 3 * PAGE_SIZE
+private val INITIAL_VISIBLE_RANGE = 0 until PAGE_SIZE
+
+internal fun IntRange.withRoomPrefetch(): IntRange = if (isEmpty()) {
+    this
+} else {
+    (first - ROOM_PREFETCH_COUNT).coerceAtLeast(0)..(last + ROOM_PREFETCH_COUNT)
+}
 
 @Inject
 @SingleIn(SessionScope::class)
@@ -96,6 +106,9 @@ class RoomListDataSource(
     private var displayedInput: RoomListInput? = null
     private var displayedSummaries: List<RoomSummary>? = null
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
+    private val visibleRange = MutableStateFlow<IntRange?>(null)
+    private val receiptRange = visibleRange.map { it ?: INITIAL_VISIBLE_RANGE }.distinctUntilChanged()
+    private val receiptStore = RoomListReadReceiptStore(roomListService)
 
     private val lock = Mutex()
     private val diffCache = MutableListDiffCache<RoomListRoomSummary>()
@@ -103,7 +116,15 @@ class RoomListDataSource(
         old?.roomId == new?.roomId
     }
 
-    val roomSummariesFlow: Flow<ImmutableList<RoomListRoomSummary>> = _roomSummariesFlow
+    internal val readReceipts = receiptStore.receipts
+
+    val roomSummariesFlow: Flow<ImmutableList<RoomListRoomSummary>> = flow {
+        _roomSummariesFlow.onEach { if (it.isEmpty()) emit(it) }.first { it.isNotEmpty() }
+        // Wait within one startup budget, following room list changes while receipts load.
+        val initialRooms = receiptStore.awaitInitialReceipts(_roomSummariesFlow, receiptRange) ?: _roomSummariesFlow.replayCache.last()
+        emit(initialRooms)
+        emitAll(_roomSummariesFlow.dropWhile { it === initialRooms })
+    }
 
     val loadingState = roomList.loadingState
 
@@ -122,6 +143,8 @@ class RoomListDataSource(
         .flowOn(coroutineDispatchers.computation)
 
     fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
+        launch { receiptStore.observe(_roomSummariesFlow, receiptRange) }
+        launch { subscribeToVisibleRooms() }
         val allRooms = roomListService.allRooms.summaries
         val allRoomChanges = allRooms.map { Unit }.onStart { if (allRooms.replayCache.isEmpty()) emit(Unit) }
         var firstUpdate = true
@@ -149,35 +172,29 @@ class RoomListDataSource(
         }
     }
 
-    suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {
-        launch {
-            val displayedCount = _roomSummariesFlow.replayCache.lastOrNull().orEmpty().size
-            if (!filters.value.favoritesOnly && visibleRange.last >= displayedCount - PAGINATION_THRESHOLD) {
-                roomList.loadMore()
-            }
-        }
-        launch {
-            subscribeToVisibleRoomsIfNeeded(visibleRange)
+    fun updateVisibleRange(range: IntRange, coroutineScope: CoroutineScope) {
+        visibleRange.value = range.takeUnless { it.isEmpty() }
+        if (range.isEmpty()) return
+        val displayedCount = _roomSummariesFlow.replayCache.lastOrNull().orEmpty().size
+        if (!filters.value.favoritesOnly && range.last >= displayedCount - PAGINATION_THRESHOLD) {
+            coroutineScope.launch { roomList.loadMore() }
         }
     }
 
-    private var currentSubscribeToVisibleRoomsJob: Job? = null
-    private fun CoroutineScope.subscribeToVisibleRoomsIfNeeded(range: IntRange) {
-        currentSubscribeToVisibleRoomsJob?.cancel()
-        currentSubscribeToVisibleRoomsJob = launch {
-            // Debounce the subscription to avoid subscribing to too many rooms
-            delay(SUBSCRIBE_TO_VISIBLE_ROOMS_DEBOUNCE_IN_MILLIS)
+    fun onRoomListHidden() {
+        visibleRange.value = IntRange.EMPTY
+    }
 
-            if (range.isEmpty()) return@launch
-            val currentRoomList = roomSummariesFlow.first()
-            // Use extended range to 'prefetch' the next rooms info
-            val midExtendedRangeSize = EXTENDED_VISIBILITY_RANGE_SIZE / 2
-            val prefetchRange = range.last + 1 until range.last + midExtendedRangeSize
-            val roomIds = range.mapNotNull { index ->
-                currentRoomList.getOrNull(index)?.roomId
-            }
-            val prefetchRoomIds = prefetchRange.mapNotNull { index ->
-                currentRoomList.getOrNull(index)?.roomId
+    private suspend fun subscribeToVisibleRooms() {
+        visibleRange.collectLatest { range ->
+            if (range == null || range.isEmpty()) return@collectLatest
+            // Cancel pending subscriptions as soon as the viewport changes or disappears.
+            delay(SUBSCRIBE_TO_VISIBLE_ROOMS_DEBOUNCE_IN_MILLIS)
+            val rooms = _roomSummariesFlow.replayCache.lastOrNull().orEmpty()
+            val roomIds = range.mapNotNull { rooms.getOrNull(it)?.roomId }
+            if (roomIds.isEmpty()) return@collectLatest
+            val prefetchRoomIds = range.withRoomPrefetch().mapNotNull { index ->
+                rooms.getOrNull(index)?.roomId?.takeUnless { index in range }
             }
             roomListService.subscribeToVisibleRooms(roomIds, prefetchRoomIds)
         }

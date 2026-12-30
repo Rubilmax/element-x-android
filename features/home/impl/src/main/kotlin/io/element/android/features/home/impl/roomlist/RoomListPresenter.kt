@@ -143,9 +143,8 @@ class RoomListPresenter(
 
         fun handleEvent(event: RoomListEvent) {
             when (event) {
-                is RoomListEvent.UpdateVisibleRange -> coroutineScope.launch {
-                    roomListDataSource.updateVisibleRange(event.range)
-                }
+                is RoomListEvent.UpdateVisibleRange -> roomListDataSource.updateVisibleRange(event.range, coroutineScope)
+                RoomListEvent.RoomListHidden -> roomListDataSource.onRoomListHidden()
                 RoomListEvent.DismissRequestVerificationPrompt -> securityBannerDismissed = true
                 RoomListEvent.DismissBanner -> securityBannerDismissed = true
                 RoomListEvent.DismissNewNotificationSoundBanner -> coroutineScope.launch {
@@ -319,7 +318,7 @@ class RoomListPresenter(
                     summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
-                    observeReadReceipts = client.roomListService::observeReadReceipts,
+                    readReceipts = roomListDataSource.readReceipts,
                 )
             }
         }

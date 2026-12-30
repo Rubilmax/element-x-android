@@ -114,7 +114,7 @@ internal fun RoomListReadReceiptsPreview(
         hideInviteAvatars = false,
         isInviteSeen = false,
         onClick = {},
-        previewReadReceipts = receipts,
+        readReceipts = receipts,
         eventSink = {},
     )
 }

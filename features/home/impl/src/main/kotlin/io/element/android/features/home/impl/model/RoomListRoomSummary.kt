@@ -60,3 +60,8 @@ data class RoomListRoomSummary(
         isDm = isDm,
     )
 }
+
+data class RoomListReadReceiptKey(val roomId: RoomId, val eventTimestamp: Long)
+
+internal val RoomListRoomSummary.readReceiptKey: RoomListReadReceiptKey?
+    get() = (latestEvent as? LatestEvent.Synced)?.readReceiptEventTimestamp?.let { RoomListReadReceiptKey(roomId, it) }

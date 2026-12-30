@@ -12,10 +12,13 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 class FakeRoomListService(
     private val subscribeToVisibleRoomsLambda: (List<RoomId>) -> Unit = {},
@@ -23,6 +26,7 @@ class FakeRoomListService(
     override val allRooms: RoomList = createRoomListLambda(Int.MAX_VALUE),
     private val isInitialSyncLambda: () -> Boolean = { true },
     private val createRoomListWithFilterLambda: (Int, RoomListFilter) -> DynamicRoomList = { pageSize, _ -> createRoomListLambda(pageSize) },
+    private val observeReadReceiptsLambda: (RoomId, Long, Int) -> Flow<RoomListReadReceipts> = { _, _, _ -> emptyFlow() },
 ) : RoomListService {
     private val roomListStateFlow = MutableStateFlow<RoomListService.State>(RoomListService.State.Idle)
     private val syncIndicatorStateFlow = MutableStateFlow<RoomListService.SyncIndicator>(RoomListService.SyncIndicator.Hide)
@@ -48,6 +52,9 @@ class FakeRoomListService(
     override suspend fun subscribeToVisibleRooms(roomIds: List<RoomId>, prefetchRoomIds: List<RoomId>) {
         subscribeToVisibleRoomsLambda(roomIds + prefetchRoomIds)
     }
+
+    override fun observeReadReceipts(roomId: RoomId, eventTimestamp: Long, maxProfiles: Int): Flow<RoomListReadReceipts> =
+        observeReadReceiptsLambda(roomId, eventTimestamp, maxProfiles)
 
     override val state: StateFlow<RoomListService.State> = roomListStateFlow
 

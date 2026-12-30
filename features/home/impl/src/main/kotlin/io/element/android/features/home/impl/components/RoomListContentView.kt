@@ -30,6 +30,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -48,6 +52,7 @@ import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.model.readReceiptKey
 import io.element.android.features.home.impl.roomlist.RoomListBanner
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
@@ -241,6 +246,11 @@ private fun RoomsViewList(
     modifier: Modifier = Modifier,
 ) {
     val banner = state.toRoomListBanner()
+    val readReceipts = state.readReceipts?.collectAsState()
+    val currentEventSink by rememberUpdatedState(eventSink)
+    DisposableEffect(Unit) {
+        onDispose { currentEventSink(RoomListEvent.RoomListHidden) }
+    }
     // The banner slot must never be 0px high, else the LazyColumn considers that it is not visible and it is
     // removed from the composition. A new banner would then be added above the visible area of the list.
     val bannerSlotMinHeight = with(LocalDensity.current) { 1.toDp() }
@@ -304,7 +314,7 @@ private fun RoomsViewList(
                 showUnreadCount = state.showUnreadCount,
                 showAllActivity = state.showAllActivity,
                 onClick = onRoomClick,
-                observeReadReceipts = state.observeReadReceipts,
+                readReceipts = room.readReceiptKey?.let { readReceipts?.value?.get(it) },
                 eventSink = eventSink,
             )
             if (index != state.summaries.lastIndex) {

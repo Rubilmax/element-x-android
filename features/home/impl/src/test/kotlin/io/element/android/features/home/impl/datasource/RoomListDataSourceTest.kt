@@ -12,29 +12,187 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.impl.FakeDateTimeObserver
 import io.element.android.features.home.impl.filters.RoomListFilter
+import io.element.android.features.home.impl.model.RoomListReadReceiptKey
+import io.element.android.features.home.impl.model.readReceiptKey
 import io.element.android.features.home.impl.spacefilters.aSpaceServiceFilter
 import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roomlist.RoomListReadReceipts
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID_4
+import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
+import io.element.android.libraries.matrix.test.room.aRemoteLatestEvent
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter as MatrixRoomListFilter
 
 class RoomListDataSourceTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `initial rooms have receipts before being displayed and nearby rooms are already observed`() = runTest {
+        val rooms = List(25) { aRoomWithOutgoingPreview(it) }
+        val initialReceipts = MutableSharedFlow<RoomListReadReceipts>(replay = 1)
+        val receipts = RoomListReadReceipts(listOf(MatrixUser(A_USER_ID)), 1)
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(
+                createRoomListLambda = { FakeDynamicRoomList(summaries = MutableStateFlow(rooms)) },
+                observeReadReceiptsLambda = { roomId, _, _ ->
+                    if (roomId == rooms.first().roomId) initialReceipts else MutableStateFlow(receipts)
+                },
+            )
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            runCurrent()
+            expectNoEvents()
+
+            initialReceipts.emit(receipts)
+            val summaries = awaitItem()
+            assertThat(roomListDataSource.readReceipts.value[checkNotNull(summaries.first().readReceiptKey)]).isEqualTo(receipts)
+            assertThat(roomListDataSource.readReceipts.value[checkNotNull(summaries.last().readReceiptKey)]).isEqualTo(receipts)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `startup waits for the current preview when a message changes while receipts load`() = runTest {
+        val firstPreview = aRoomWithOutgoingPreview(index = 0, timestamp = 42L)
+        val newPreview = aRoomWithOutgoingPreview(index = 0, timestamp = 43L)
+        val summaries = MutableStateFlow(listOf(firstPreview))
+        val receipts = RoomListReadReceipts(listOf(MatrixUser(A_USER_ID)), 1)
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(
+                createRoomListLambda = { FakeDynamicRoomList(summaries = summaries) },
+                observeReadReceiptsLambda = { _, timestamp, _ ->
+                    if (timestamp == 42L) MutableSharedFlow() else MutableStateFlow(receipts)
+                },
+            )
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            runCurrent()
+            expectNoEvents()
+
+            summaries.value = listOf(newPreview)
+            runCurrent()
+            val key = RoomListReadReceiptKey(newPreview.roomId, 43L)
+            assertThat(expectMostRecentItem().single().readReceiptKey).isEqualTo(key)
+            assertThat(roomListDataSource.readReceipts.value[key]).isEqualTo(receipts)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `slow receipt loads release the newest rooms when the startup wait expires`() = runTest {
+        val firstPreview = aRoomWithOutgoingPreview(index = 0, timestamp = 42L)
+        val newPreview = aRoomWithOutgoingPreview(index = 0, timestamp = 43L)
+        val summaries = MutableStateFlow(listOf(firstPreview))
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(
+                createRoomListLambda = { FakeDynamicRoomList(summaries = summaries) },
+                observeReadReceiptsLambda = { _, _, _ -> MutableSharedFlow() },
+            )
+        )
+
+        roomListDataSource.roomSummariesFlow.test {
+            roomListDataSource.launchIn(backgroundScope)
+            advanceTimeBy(200)
+            expectNoEvents()
+
+            summaries.value = listOf(newPreview)
+            advanceTimeBy(51)
+            assertThat(expectMostRecentItem().single().readReceiptKey).isEqualTo(RoomListReadReceiptKey(newPreview.roomId, 43L))
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `receipts update live around the viewport and survive scrolling away`() = runTest {
+        val rooms = List(70) { aRoomWithOutgoingPreview(it) }
+        val summaries = MutableStateFlow(rooms)
+        val originalReceipts = RoomListReadReceipts(listOf(MatrixUser(A_USER_ID)), 1)
+        val updatedReceipts = RoomListReadReceipts(listOf(MatrixUser(A_USER_ID), MatrixUser(A_USER_ID_2)), 2)
+        val sources = rooms.associate { it.roomId to MutableStateFlow(originalReceipts) }
+        val active = mutableSetOf<RoomListReadReceiptKey>()
+        val requests = mutableListOf<RoomListReadReceiptKey>()
+        val roomListDataSource = createRoomListDataSource(
+            roomListService = FakeRoomListService(
+                createRoomListLambda = { FakeDynamicRoomList(summaries = summaries) },
+                observeReadReceiptsLambda = { roomId, timestamp, _ ->
+                    flow {
+                        val key = RoomListReadReceiptKey(roomId, timestamp)
+                        active.add(key)
+                        requests.add(key)
+                        try {
+                            emitAll(sources.getValue(roomId))
+                        } finally {
+                            active.remove(key)
+                        }
+                    }
+                },
+            )
+        )
+
+        roomListDataSource.launchIn(backgroundScope)
+        runCurrent()
+        val firstRoom = RoomListReadReceiptKey(rooms[0].roomId, 42L)
+        val above = RoomListReadReceiptKey(rooms[10].roomId, 42L)
+        val visible = RoomListReadReceiptKey(rooms[32].roomId, 42L)
+        val below = RoomListReadReceiptKey(rooms[54].roomId, 42L)
+        assertThat(active).contains(visible)
+
+        roomListDataSource.updateVisibleRange(30..34, backgroundScope)
+        runCurrent()
+        assertThat(active).containsAtLeast(above, visible, below)
+        assertThat(active).doesNotContain(firstRoom)
+        assertThat(requests.count { it == visible }).isEqualTo(1)
+        assertThat(roomListDataSource.readReceipts.value[firstRoom]).isEqualTo(originalReceipts)
+
+        listOf(above, visible, below).forEach { sources.getValue(it.roomId).value = updatedReceipts }
+        runCurrent()
+        listOf(above, visible, below).forEach { assertThat(roomListDataSource.readReceipts.value[it]).isEqualTo(updatedReceipts) }
+
+        val newerMessage = aRoomWithOutgoingPreview(index = 32, timestamp = 43L)
+        val newPreview = visible.copy(eventTimestamp = 43L)
+        summaries.value = rooms.toMutableList().apply { set(32, newerMessage) }
+        runCurrent()
+        assertThat(active).doesNotContain(visible)
+        assertThat(active).contains(newPreview)
+        assertThat(roomListDataSource.readReceipts.value[newPreview]).isEqualTo(updatedReceipts)
+
+        roomListDataSource.onRoomListHidden()
+        runCurrent()
+        assertThat(active).isEmpty()
+        assertThat(roomListDataSource.readReceipts.value[newPreview]).isEqualTo(updatedReceipts)
+
+        roomListDataSource.updateVisibleRange(30..34, backgroundScope)
+        runCurrent()
+        assertThat(active).contains(newPreview)
+    }
+
     @Test
     fun `the unfiltered room list pins favorites including those outside the loaded page`() = runTest {
         val recentRoom = aRoomSummary(roomId = A_ROOM_ID)
@@ -99,6 +257,7 @@ class RoomListDataSourceTest {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `a pending SDK filter reset cannot show rooms outside the selected filter`() = runTest {
         val readRoom = aRoomSummary(roomId = A_ROOM_ID)
@@ -174,12 +333,29 @@ class RoomListDataSourceTest {
             roomListDataSource.launchIn(backgroundScope)
             awaitItem()
 
-            roomListDataSource.updateVisibleRange(0..1)
+            roomListDataSource.updateVisibleRange(0..1, backgroundScope)
+            advanceTimeBy(301)
             assertThat(pagesLoaded).isEqualTo(0)
             assertThat(subscribedRoomIds.firstOrNull()).isEqualTo(favorites.first().roomId)
 
-            roomListDataSource.updateVisibleRange(64..65)
+            roomListDataSource.updateVisibleRange(64..65, backgroundScope)
+            advanceTimeBy(301)
             assertThat(pagesLoaded).isEqualTo(1)
+            assertThat(subscribedRoomIds).containsExactlyElementsIn(
+                listOf(favorites.last().roomId, recentRoom.roomId) + favorites.subList(44, 64).map { it.roomId }
+            ).inOrder()
+
+            val lastSubscription = subscribedRoomIds
+            roomList.summaries.value = listOf(aRoomSummary(roomId = A_ROOM_ID_2))
+            advanceTimeBy(301)
+            assertThat(awaitItem().last().roomId).isEqualTo(A_ROOM_ID_2)
+            assertThat(subscribedRoomIds).isEqualTo(lastSubscription)
+
+            roomListDataSource.updateVisibleRange(20..22, backgroundScope)
+            runCurrent()
+            roomListDataSource.onRoomListHidden()
+            advanceTimeBy(301)
+            assertThat(subscribedRoomIds).isEqualTo(lastSubscription)
         }
     }
 
@@ -412,6 +588,11 @@ class RoomListDataSourceTest {
             assertThat(newRoomList[2].timestamp).isEqualTo(dateFormatterResult)
         }
     }
+
+    private fun aRoomWithOutgoingPreview(index: Int, timestamp: Long = 42L) = aRoomSummary(
+        roomId = RoomId("!room$index:example.org"),
+        latestEvent = aRemoteLatestEvent(timestamp = timestamp, isOwn = true),
+    )
 
     private fun TestScope.createRoomListDataSource(
         roomListService: FakeRoomListService = FakeRoomListService(),
